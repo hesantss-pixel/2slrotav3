@@ -1,5 +1,5 @@
-// Vários veículos de uma vez (frota do dia) e carga → rota: quando as caixas não cabem pelo
-// formato, a tela refaz a divisão (troca de veículo ou deixa para a próxima viagem).
+// Vários veículos de uma vez (frota do dia). Desde 28/11/2026 a divisão é só por peso, m³, paradas
+// e comprimento do baú (sem conferir o formato das caixas): uma conta só no motor.
 // O motor de rotas é simulado aqui (distribui na ordem dos veículos, respeitando kg, m³, paradas
 // e comprimento do baú); o motor de verdade é testado em backend/tests/test_vrp_frota.py.
 // Dados inventados (placas TST); nada de cliente real.
@@ -12,8 +12,8 @@ const g = (lat) => ({ cidade: 'Guarulhos', uf: 'SP', status: 'pendente', geoStat
 const PEDIDOS = {
   F1: { nf: 'F1', tipo: 'entrega', peso: 200, itens: 4, dest: 'Loja Um', m3: 0.5, m3Fonte: 'medidas', medidas: '50 × 50 × 50 cm', ...g(-23.45) },
   F2: { nf: 'F2', tipo: 'entrega', peso: 300, itens: 2, dest: 'Loja Dois', ...g(-23.46) },
-  // 2,2 m de altura, "este lado para cima": não deita, não entra no VUC (2,1 m), entra no Toco (2,4 m)
-  F3: { nf: 'F3', tipo: 'entrega', peso: 400, itens: 1, dest: 'Loja Três', m3: 3.168, m3Fonte: 'medidas', medidas: '120 × 120 × 220 cm', maiorCm: 220, obsNota: 'ESTE LADO PARA CIMA', ...g(-23.47) },
+  // pesado: sozinho cabe no VUC (3.000 kg), mas com F1 e F2 passa; vai para o Toco
+  F3: { nf: 'F3', tipo: 'entrega', peso: 2800, itens: 1, dest: 'Loja Três', m3: 3.168, m3Fonte: 'medidas', medidas: '120 × 120 × 220 cm', maiorCm: 220, obsNota: 'ESTE LADO PARA CIMA', ...g(-23.47) },
 };
 const seed = seedEmpresa({
   config: { deposito: { nome: 'CD Guarulhos', lat: -23.4245, lng: -46.3877 } },
@@ -41,7 +41,7 @@ function motor(body) {
     r.fulfill({ contentType: 'application/json', body: J(motor(body)) });
   });
 
-  // ── um veículo só: a caixa alta fica para a próxima viagem ───────────────
+  // ── um veículo só: o pedido pesado fica para a próxima viagem ─────────────
   {
     const { ctx, p, errs } = await open(b, 'index.html', 1280, 900, init, false, seed, rotas);
     const dialogs = []; p.on('dialog', (d) => { dialogs.push(d.message()); d.accept(); });
@@ -52,12 +52,12 @@ function motor(body) {
     await p.click('text=Continuar →'); await p.waitForTimeout(150);
     ok(await p.isVisible('text=Montar eu mesmo no mapa'), 'com um veículo, dá para montar no mapa');
     await p.click('text=Gerar Rota Agora'); await p.waitForTimeout(1500);
-    ok(reqs.length === 2, 'a carga não coube pelo formato: o motor foi chamado de novo (' + reqs.length + ' chamadas)');
-    ok(reqs[0] && reqs[0].analise === false && reqs[0].time_limit_s === 30 && reqs[1] && reqs[1].time_limit_s === 15, 'sem texto da IA (analise:false); a segunda conta é mais curta');
+    ok(reqs.length === 1, 'uma conta só no motor (' + reqs.length + ' chamadas)');
+    ok(reqs[0] && reqs[0].analise === false && reqs[0].time_limit_s === 30, 'sem texto da IA (analise:false)');
     ok(reqs[0] && reqs[0].veiculos.length === 1 && !reqs[0].veiculos[0].custoFixo && reqs[0].veiculos[0].compCm === 420, 'um veículo: sem custo de uso, com o comprimento do baú: ' + J(reqs[0] && reqs[0].veiculos[0]));
-    ok(reqs[1] && reqs[1].veiculos[0].capM3 === 0.5 && reqs[0].veiculos[0].capM3 === 15.36, 'na segunda conta o volume do VUC cai para o que coube (0,5 m³): ' + (reqs[1] && reqs[1].veiculos[0].capM3));
+    ok(reqs[0] && reqs[0].veiculos[0].capM3 === 15.36, 'o VUC vai com o volume da viagem: ' + (reqs[0] && reqs[0].veiculos[0].capM3));
     const res = await p.textContent('#rot-step-results');
-    ok(/Pelo formato das caixas, a primeira divisão não cabia no baú\. O sistema refez a conta: NF F3 ficou para a próxima viagem\./.test(res), 'mostra o que mudou: ' + (res.match(/Pelo formato[^]*?viagem\./) || [''])[0]);
+    ok(!/formato das caixas/.test(res), 'sem conferência pelo formato das caixas');
     ok(/Esta viagem levou 2 de 3/.test(res), 'a viagem sai com 2 de 3 pedidos');
     ok(!/não cabe(m)? no baú \(parada/.test(res), 'depois de refazer, a rota não tem mais caixa que não cabe');
     await p.click('#btn-confirmar-rota'); await p.waitForTimeout(1200);
@@ -98,9 +98,9 @@ function motor(body) {
     ok(v0 && v0.length === 2 && v0[0].id === 'vuc_1' && v0[1].id === 'toco_1' && v0[0].custoFixo < v0[1].custoFixo && v0[0].compCm === 420 && v0[1].compCm === 690,
       'o motor recebe os dois veículos, o maior com custo de uso maior e o comprimento de cada baú: ' + J(v0));
     ok(reqs[0] && !reqs[0].pedidos.some((x) => x.nf === 'L1') && reqs[0].pedidos.find((x) => x.nf === 'F3').maiorCm === 220, 'barra de 8 m fica de fora (maior que todos os baús); o maior lado vai em cada pedido');
-    ok(reqs.length === 2 && reqs[1].veiculos[0].capM3 === 0.5 && reqs[1].veiculos[1].capM3 === reqs[0].veiculos[1].capM3, 'refez a divisão só reduzindo o VUC: ' + J(reqs.map((r) => r.veiculos.map((v) => v.capM3))));
+    ok(reqs.length === 1, 'uma conta só no motor: ' + reqs.length);
     const res = await p.textContent('#rot-step-results');
-    ok(/Pelo formato das caixas, a primeira divisão não cabia nos baús\. O sistema refez a conta: NF F3 mudou de veículo: VUC → Truck Toco\./.test(res), 'F3 passou para o Toco: ' + (res.match(/Pelo formato[^]*?\.\s/) || [''])[0]);
+    ok(!/formato das caixas/.test(res), 'sem conferência pelo formato das caixas');
     ok(/(é maior|são maiores) que o maior baú escolhido \(6,9 m, medida típica\): NF L1/.test(res), 'avisa a barra maior que todos os baús: ' + (res.match(/fora porque[^.]*/) || [''])[0]);
     const tabs = await p.$$eval('.rota-tab-d', (t) => t.map((x) => x.textContent));
     ok(tabs.length === 2 && /Rota 1 · VUC · 2 paradas/.test(tabs[0]) && /Rota 2 · Truck Toco · 1 parada$/.test(tabs[1]), 'cada rota mostra o veículo: ' + J(tabs));
@@ -112,7 +112,7 @@ function motor(body) {
     const det = await p.textContent('#rota-detail-d');
     ok(/Truck Toco/.test(det) && /\/ 8\.000 kg/.test(det), 'a carga da Rota 2 é contra o Toco (8.000 kg): ' + (det.match(/Peso[^%]*%/) || [''])[0]);
     await p.click('#rota-detail-d >> text=Plano de carga'); await p.waitForTimeout(500);
-    ok(/^Truck Toco ·/.test(await p.textContent('.plano-cab')) && await p.isVisible('#c3d-cv'), 'o plano de carga é do Toco, em 3D');
+    ok(/^Truck Toco ·/.test(await p.textContent('.plano-cab')) && (await p.$$('#plano-corpo .plano-barra')).length === 2 && /\/ 8\.000 kg/.test(await p.textContent('#plano-corpo')), 'o plano de carga é do Toco, com as barras de peso e volume');
     await p.click('#modal-plano .modal-close'); await p.waitForTimeout(150);
     await p.click('#btn-confirmar-rota'); await p.waitForTimeout(1200);
     const rc = Object.values((await p.evaluate(() => window.__FAKE.db.empresas.emp1.rotas_confirmadas)) || {}).sort((a, b) => a.id.localeCompare(b.id));

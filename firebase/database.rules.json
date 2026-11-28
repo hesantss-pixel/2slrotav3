@@ -291,6 +291,7 @@
             "encargos": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 300" },
             "ajudSal": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
             "horasMes": { ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 400" },
+            "atualizado": { ".validate": "newData.isNumber() && newData.val() > 0" },
             "tipos": {
               "$t": {
                 ".validate": "$t.matches(/^(fiorino|vuc|tres4|toco|bitruck|carreta)$/)",

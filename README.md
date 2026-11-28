@@ -884,6 +884,26 @@ encaixe 3D de caixas; "40x30x25" solto no texto da nota (sem saber a quantidade,
 (`firebase/database.rules.json`, nós `produtos` e `config/cubagem`). Sem elas, o resto funciona,
 mas salvar medida de produto ou o fator de cubagem dá "O banco recusou" e a tela explica o motivo.
 
+## Cubagem sem desenho e combustível de cada operação (28/11/2026)
+
+Pedido do Henrique: o desenho das caixas no baú era um passo maior que a perna. Na doca, a equipe
+olha a ordem e carrega. O m³ agora funciona como o peso e os volumes: uma barrinha que enche.
+
+- **Saiu:** o 3D do plano de carga, o painel "Montagem no baú, em 3D" do montar no mapa, o desenho
+  de lado do baú, a conferência "pelo formato das caixas" (e a nova divisão que ela pedia ao motor),
+  o centro de gravidade e o "Empilhar". Foram ~740 linhas a menos. O arquivo caiu de 690 para 635 KB.
+- **Ficou:** a barrinha do m³ no montar no mapa e no resultado, o limite de m³ no motor, a peça
+  maior que o comprimento do baú, a leitura das medidas da nota (para o m³ e o tipo de carga), o
+  aviso de produto perigoso e os cuidados lidos da nota (frágil, não empilhar).
+- **Plano de carga:** barras de peso e volume (máximo a bordo) e a tabela "Ordem para carregar". A
+  impressão também.
+- **Custos:** a janela separa "Combustível que a operação paga" (posto próprio, parceiro ou bomba) da
+  mão de obra. Enquanto a empresa não salva os números dela, a janela, o custo da rota e o relatório
+  avisam que são valores de referência. Ao salvar, guarda a data (`config/custos/atualizado`, regra
+  nova no `database.rules.json`) e a janela mostra "atualizados em".
+- Testes: `tests/tela/t_carga_simples.js` (novo). `t_carga3d.js` e `t_manual3d.js` saíram;
+  `t_frota_mista.js` e `t_cubagem.js` foram ajustados.
+
 ## Só o que cabe no veículo: limite de volumes por pedido (27/11/2026)
 
 Com **um veículo só** (Gerar rota e Montar eu mesmo no mapa), fica fora da viagem o pedido que

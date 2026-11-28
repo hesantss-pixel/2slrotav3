@@ -201,7 +201,7 @@ const emp = (p) => p.evaluate(() => window.__FAKE.db.empresas.emp1);
   await p.click('text=Plano de carga'); await p.waitForTimeout(300);
   const ordem = await p.$$eval('#plano-corpo table >> nth=0 >> tbody tr', (r) => r.map((x) => x.children[2].textContent));
   ok(J(ordem) === J(['NF 920001', 'NF 9104', 'NF 9102', 'NF 9101']), 'plano de carga: carrega da última entrega para a primeira: ' + J(ordem));
-  ok((await p.$$eval('#plano-corpo svg rect', (r) => r.length)) >= 5, 'desenho do baú com uma parte por entrega');
+  ok((await p.$$('#plano-corpo .plano-barra')).length === 2 && !(await p.$('#plano-corpo svg')), 'plano de carga com barras de peso e volume, sem desenho');
   ok((await p.textContent('#plano-corpo')).includes('Coletas na volta'), 'coletas aparecem à parte, no espaço que as entregas liberam');
   await p.screenshot({ path: 'cub-plano-1280.png' });
   await p.click('#modal-plano .btn-modal-sec'); await p.waitForTimeout(150);
