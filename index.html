@@ -2492,7 +2492,7 @@ function atualizarMapaCompleto(){
   // separa: geocodificados (pino individual exato) vs sem geo (bolha de cidade)
   const comGeo  = pendentes.filter(o=>o.geoStatus==='ok');
   const semGeo  = pendentes.filter(o=>o.geoStatus!=='ok');
-  const regioesSemGeo=calcularRegioes(semGeo);
+  _semPontoMapa=semGeo;
 
   if(!mapInstFull){
     mapInstFull=L.map('mapa-completo',{attributionControl:false}).setView([DEPOT.lat,DEPOT.lng],9.2);
@@ -2513,18 +2513,8 @@ function atualizarMapaCompleto(){
       .on('click',()=>abrirPedido(o.id));
   });
 
-  // ── Bolhas de cidade: só pros que ainda não têm CEP geocodificado ─────
-  regioesSemGeo.forEach(r=>{
-    const lista=r.lista;
-    const n=lista.length;
-    if(!n) return;
-    const coord={lat:r.lat,lng:r.lng};
-    const radius=9+Math.min(28,n*1.1);
-    L.circleMarker([coord.lat,coord.lng],{radius,color:r.cor,weight:2,fillColor:r.cor,fillOpacity:.4}).addTo(mapLayerFull)
-      .bindTooltip(`<b>${esc(r.nome)}</b><br>${_plural(n,'pedido com ponto a confirmar','pedidos com ponto a confirmar')} (${_plural(_contarTipos(lista).entrega,'entrega','entregas')}, ${_plural(_contarTipos(lista).coleta,'coleta','coletas')})<br>${lista.reduce((s,o)=>s+(o.peso||0),0).toLocaleString('pt-BR')} kg total`)
-      .on('click',()=>_cliqueBolhaCidade(r));
-    L.polyline([[DEPOT.lat,DEPOT.lng],[coord.lat,coord.lng]],{color:r.cor,weight:1.4,opacity:.4,dashArray:'4,6',interactive:false}).addTo(mapLayerFull);
-  });
+  // Sem bolha de cidade (28/11/2026: as bolhas grandes atrapalhavam ver os pinos). O pedido
+  // ainda sem ponto exato não aparece no mapa: a linha embaixo conta quantos são e abre a lista.
 
   // O mapa esconde duas coisas, e calado isso parece defeito: pedido sem endereço exato
   // vira bolha de cidade em vez de pino, e agendado para outro dia some até o dia. Quem
@@ -2533,7 +2523,7 @@ function atualizarMapaCompleto(){
   if(contaEl){
     const porTipo = l => filtroTipo==='todos' ? ` (${_resumoTipos(_contarTipos(l),' e ')})` : '';
     const partes=[];
-    if(semGeo.length) partes.push(`<b>${_plural(semGeo.length,'pedido com ponto a confirmar','pedidos com ponto a confirmar')}</b>${porTipo(semGeo)} ${semGeo.length===1?'fica':'ficam'} na bolha da cidade — toque no pedido para marcar o ponto`);
+    if(semGeo.length) partes.push(`<b>${_plural(semGeo.length,'pedido com ponto a confirmar','pedidos com ponto a confirmar')}</b>${porTipo(semGeo)} ainda não ${semGeo.length===1?'aparece':'aparecem'} no mapa${_geoRodando?': o sistema está localizando':''} <button type="button" class="link-btn" onclick="verSemPontoMapa()">Ver quais</button>`);
     if(futuros) partes.push(`<b>${_plural(futuros,'está agendado para outro dia','estão agendados para outros dias')}</b>${porTipo(todosPend.filter(o=>_agendadoFuturo(o)))} e só ${futuros===1?'aparece':'aparecem'} no dia`);
     contaEl.innerHTML = partes.length ? `${_plural(comGeo.length,'pedido tem pino próprio','pedidos têm pino próprio')} no mapa. ${partes.join('. ')}.` : '';
     contaEl.style.display = partes.length ? 'block' : 'none';
@@ -4777,6 +4767,7 @@ async function _processarFilaGeo(){
     if(document.getElementById('page-mapa')?.style.display==='block'){ atualizarMapaCompleto(); }
   }
   _geoRodando = false; _geoAtual = null;
+  if(document.getElementById('page-mapa')?.style.display==='block') atualizarMapaCompleto();   // tira o "está localizando"
   const det=[n.numero&&`${n.numero} pelo número`, n.lembrado&&`${n.lembrado} pelo ponto que você já tinha marcado`, n.aprox&&`${n.aprox} com ponto a confirmar`].filter(Boolean);
   // só conferiu pontos antigos (nada novo): não há o que avisar
   const partes=[n.ok&&`${_plural(n.ok,'pedido localizado','pedidos localizados')}${det.length?' ('+det.join(', ')+')':''}`, n.falhou&&`${n.falhou} para marcar no mapa`].filter(Boolean);
@@ -7612,15 +7603,17 @@ function _cliqueParadaRota(rid,idxs){
   _mostrarParada(ok.length>1?`${ok.length} notas no mesmo ponto`:`Parada ${ok[0]+1}`,
     [r.veiculo,r.motorista].filter(Boolean).join(' · '), ok.map(i=>_itemParada(ps[i],i+1,{rid,i})));
 }
-// Bolha de cidade no Mapa (pedidos com ponto a confirmar): lista para abrir e marcar o ponto.
-function _cliqueBolhaCidade(r){
-  const lista=r.lista||[];
+// Pedidos ainda sem ponto exato (não aparecem no Mapa): lista para abrir e marcar o ponto.
+let _semPontoMapa=[];
+function verSemPontoMapa(){
+  const lista=_semPontoMapa||[];
   if(!lista.length) return;
-  if(lista.length===1){ abrirPedido(lista[0].id); return; }
   const mostra=lista.slice(0,MAX_LISTA_PARADA), resto=lista.length-mostra.length;
-  _mostrarParada(r.nome, `${_plural(lista.length,'pedido com ponto a confirmar','pedidos com ponto a confirmar')}. Abra um para marcar o ponto no mapa.`,
-    mostra.map(o=>_itemParada(o,null)), resto>0?`E mais ${_plural(resto,'pedido','pedidos')} nesta cidade, na página Pedidos.`:'');
+  _mostrarParada(_plural(lista.length,'pedido com ponto a confirmar','pedidos com ponto a confirmar'),
+    'Abra um para conferir o endereço ou marcar o ponto no mapa.',
+    mostra.map(o=>_itemParada(o,null)), resto>0?`E mais ${_plural(resto,'pedido','pedidos')}, na página Pedidos.`:'');
 }
+window.verSemPontoMapa=verSemPontoMapa;
 // Bolha do Dashboard: leva ao Mapa já mostrando a cidade.
 function _irParaCidade(r){
   irParaPagina('mapa');

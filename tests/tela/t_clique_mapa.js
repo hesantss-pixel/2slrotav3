@@ -68,14 +68,14 @@ const caminhos = (p, mapa, attr, val) => p.evaluate(([m, a, v]) => {
   const { ctx, p, errs } = await open(b, 'index.html', 1280, 900, init, false, seed, rotasHttp);
   p.on('dialog', (d) => d.accept());
 
-  // 1. Mapa: bolha de cidade com pedidos sem ponto
+  // 1. Mapa: pedidos sem ponto não viram bolha; a linha embaixo do mapa abre a lista
   await p.evaluate(() => window.irParaPagina('mapa')); await p.waitForTimeout(500);
   let cm = await caminhos(p, 'mapa-completo', 'fill-opacity', '0.4');
-  ok(cm.itens.length === 1, 'Mapa: uma bolha de cidade (Mogi, sem ponto): ' + cm.itens.length);
-  await p.mouse.click(cm.itens[0].x, cm.itens[0].y); await p.waitForTimeout(250);
+  ok(cm.itens.length === 0, 'Mapa: sem bolha de cidade: ' + cm.itens.length);
+  await p.click('#mapa-conta button:has-text("Ver quais")'); await p.waitForTimeout(250);
   let corpo = sem(await p.textContent('#par-corpo'));
-  ok(await aberto(p, 'modal-parada') && sem(await p.textContent('#par-tit')) === 'Mogi das Cruzes', 'Mapa: a bolha abre a lista da cidade');
-  ok(/3 pedidos com ponto a confirmar\. Abra um para marcar o ponto no mapa\./.test(corpo) && (await p.$$('#par-corpo .par-item')).length === 3
+  ok(await aberto(p, 'modal-parada') && sem(await p.textContent('#par-tit')) === '3 pedidos com ponto a confirmar', 'Mapa: "Ver quais" abre a lista dos sem ponto');
+  ok(/Abra um para conferir o endereço ou marcar o ponto no mapa\./.test(corpo) && (await p.$$('#par-corpo .par-item')).length === 3
     && (await p.$$('#par-corpo button:has-text("Abrir pedido completo")')).length === 3, 'Mapa: 3 pedidos na lista, cada um com "Abrir pedido completo"');
   ok((await p.evaluate(() => document.activeElement && document.activeElement.closest('#modal-parada') !== null)), 'o foco vai para a janela (teclado)');
   await p.click('#par-corpo .par-item:nth-child(2) button:has-text("Abrir pedido completo")'); await p.waitForTimeout(250);

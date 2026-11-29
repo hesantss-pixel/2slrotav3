@@ -48,7 +48,11 @@ async function abrir(b, pedidos) {
     ok(/3 pedidos têm pino próprio/.test(c.txt), 'diz quantos têm pino: ' + c.txt);
     ok(/2 pedidos com ponto a confirmar/.test(c.txt), 'e quantos têm ponto a confirmar');
     ok(/\(2 coletas\)/.test(c.txt), 'e diz que são as COLETAS que ficaram de fora — era isso que faltava');
-    ok(/bolha da cidade/.test(c.txt) && /marcar o ponto/.test(c.txt), 'e diz onde elas estão e como resolver');
+    ok(/ainda não aparecem no mapa/.test(c.txt) && /Ver quais/.test(c.txt), 'e diz que ainda não aparecem e oferece a lista');
+    ok(!(await p.$$eval('#mapa-completo path.leaflet-interactive', (l) => l.filter((x) => x.getAttribute('fill-opacity') === '0.4').length)), 'sem bolha de cidade no mapa');
+    await p.click('#mapa-conta button:has-text("Ver quais")'); await p.waitForTimeout(250);
+    ok(await p.evaluate(() => document.getElementById('modal-parada').classList.contains('open')) && /2 pedidos com ponto a confirmar/.test(await p.textContent('#par-tit')) && (await p.$$('#par-corpo .par-item')).length === 2, '"Ver quais" lista as 2 coletas para conferir');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
     ok(errs.length === 0, 'sem erro de JavaScript: ' + JSON.stringify(errs.slice(0, 2)));
     await p.screenshot({ path: 'mapa-coletas-sem-ponto.png' });
     await ctx.close();
