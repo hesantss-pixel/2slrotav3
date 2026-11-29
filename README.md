@@ -884,6 +884,21 @@ encaixe 3D de caixas; "40x30x25" solto no texto da nota (sem saber a quantidade,
 (`firebase/database.rules.json`, nós `produtos` e `config/cubagem`). Sem elas, o resto funciona,
 mas salvar medida de produto ou o fator de cubagem dá "O banco recusou" e a tela explica o motivo.
 
+## Planilha com medidas e pedidos de teste (28/11/2026)
+
+- **Coluna de observação ou medidas na planilha** (Excel ou CSV), com cabeçalho "Observação", "Obs" ou
+  "Medidas". O texto é lido como as observações da nota: "MED 50X40X30", "4 CX 60X40X30 / 3 CX 35X35X35",
+  "2X 60X40X40 + 3X 30X30X30", "PALETE 1,20X1,00X1,20" (em metros). Vira o m³ (`m3Fonte:'medidas'`),
+  o tamanho das caixas e o maior lado. Se a planilha já traz a coluna de m³, vale a do m³. Também
+  aparece em "Conferir colunas".
+- **Pedidos de teste:** `ferramentas/pedidos-teste/gerar_234.py` gera `pedidos-teste-234.xlsx`. São 234
+  pedidos: 128 entregas e 106 coletas, em 40 cidades, da Grande SP até cerca de 150 km (Campinas,
+  Sorocaba, Vale do Paraíba, Baixada). Clientes e notas são inventados. As ruas existem, os números são
+  variados e o CEP fica em branco: o sistema acha o ponto pelo endereço. As cargas são cerca de 72%
+  pequenas e cabem na Fiorino; o resto é carga média, palete, barras de 3 a 6 m e peça pesada.
+  Cerca de 6% levam "FRÁGIL".
+- Teste: `tests/tela/t_planilha_medidas.js`.
+
 ## Cubagem sem desenho e combustível de cada operação (28/11/2026)
 
 Pedido do Henrique: o desenho das caixas no baú era um passo maior que a perna. Na doca, a equipe

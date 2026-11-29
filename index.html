@@ -3871,6 +3871,8 @@ const COL_MAP={
   ctrc:['ctrc','cte','conhecimento'],
   setor:['setor'],
   pesocub:['pesocubado','pesocub','cubado'],
+  // observação da nota ou das medidas ("MED 50X40X30", "2X 60X40X40 + 3X 30X30X30"): vira o m³
+  obs:['observacao','observacoes','obs','medidas','medida','infcomplementar','informacoescomplementares','infcpl'],
 };
 function _colM3(headers){
   const h=headers.map(_norm);
@@ -3942,6 +3944,8 @@ function _colunasAuto(headers,rows,tipo){
   ci.tipo=_findCol(headers,COL_MAP.tipo);
   ci.fone=_findCol(headers,COL_MAP.fone);
   ci.setor=_findCol(headers,COL_MAP.setor);
+  ci.obs=_findCol(headers,COL_MAP.obs);
+  if([ci.endereco,ci.bairro,ci.cidade,ci.dest,ci.m3,ci.itens].includes(ci.obs)) ci.obs=-1;
   // coluna só com o número da casa ("Número", "Nº"), diferente da coluna da nota
   ci.numero=headers.map(h=>_semAcento(h).replace(/[^a-z0-9]/g,'')).findIndex((h,i)=>i!==ci.nf&&['numero','num','nro','no','n'].includes(h));
   return ci;
@@ -3950,7 +3954,7 @@ function _colunasAuto(headers,rows,tipo){
 const CAMPOS_PLAN=[['chave','Chave de acesso da NF-e'],['nf','Número da nota'],['ctrc','CT-e / CTRC'],['dest','Cliente'],
   ['endereco','Endereço (rua)'],['numero','Número da casa'],['bairro','Bairro'],['cidade','Cidade'],['uf','UF'],['cep','CEP'],
   ['peso','Peso real (kg)'],['pesocub','Peso cubado (kg)'],['m3','Volume (m³)'],['itens','Volumes (caixas)'],['setor','Setor'],
-  ['tipo','Coleta ou entrega'],['fone','Telefone']];
+  ['tipo','Coleta ou entrega'],['fone','Telefone'],['obs','Observação ou medidas']];
 // Sem coluna da nota (nem chave, nem CT-e) ou sem cidade e sem CEP, a planilha não vira pedido direito
 function _faltamColunas(ci){
   const f=[];
@@ -4011,11 +4015,20 @@ function _rowsToOrders(rows,headers,tipoPadrao,ciPronto){
       const v=Math.round(cub/FATOR_CUB*1e4)/1e4; if(v>0&&v<=200){ m3=v; deCub=true; } }
     if(m3>0&&m3<=200) ci.comM3++;
     const setor=cel('setor',row).replace(/[<>"']/g,'').slice(0,40);
+    // observação com as medidas: m³ e tamanho das caixas, igual à nota (XML e PDF), quando a planilha não traz o m³
+    const obs=cel('obs',row).replace(/[<>]/g,'').replace(/\s+/g,' ').slice(0,500);
+    const itensN=Math.max(1,ci.itens>=0?parseInt(row[ci.itens])||1:1);
+    const pm=obs?_m3PorMedidasVarias(obs,itensN):null;
+    const medObs=pm&&!(m3>0&&m3<=200)&&pm.m3?pm:null;
+    if(medObs) ci.comM3++;
     orders.push({
       id:_chaveId(chave||nfLido||('SN-'+Date.now().toString(36)+'-'+(++semNumero)),tipo), nf, tipo,
       cidade, peso:_pesoNum(pesoCel), ...(fone?{fone}:{}),
-      itens:Math.max(1,ci.itens>=0?parseInt(row[ci.itens])||1:1),
+      itens:itensN,
       ...(m3>0&&m3<=200?{m3:Math.round(m3*1e4)/1e4, m3Fonte:'planilha', ...(deCub?{m3DeCubado:true}:{})}:{}),
+      ...(obs?{obsNota:obs}:{}),
+      ...(medObs?{m3:medObs.m3, m3Fonte:'medidas', medidas:medObs.medidas, ...(medObs.cx?{cx:medObs.cx}:{})}:{}),
+      ...(pm&&pm.maiorCm?{maiorCm:pm.maiorCm}:{}), ...(pm&&pm.aviso&&!(m3>0&&m3<=200)?{medidasAviso:pm.aviso}:{}),
       ...(chave?{chave}:{}), ...(ctrc?{ctrc}:{}), ...(setor?{setor}:{}),
       ...(Number.isFinite(cub)&&cub>0?{pesoCubado:Math.round(cub*10)/10}:{}),
       ...(temPeso?{}:{_pesoFalta:true}),
@@ -5421,7 +5434,7 @@ async function importarArquivo(input,tipoForcado,forcarColunas){
   const outroEnd=novos.filter(o=>o.coletaObs).length;
   if(outroEnd) msg+=` ${_plural(outroEnd,'coleta tem','coletas têm')} outro endereço de coleta nas observações: o mapa e a rota usam esse endereço.`;
   const comM3=novos.filter(o=>+o.m3>0&&o.m3Fonte!=='digitado').length;
-  if(comM3) msg+=` ${_plural(comM3,'nota veio','notas vieram')} com o m³ no arquivo.`;
+  if(comM3) msg+=` ${_plural(comM3,'nota veio','notas vieram')} com o m³ ou as medidas no arquivo.`;
   const confMed=novos.filter(o=>o.medidasAviso).map(o=>o.nf);
   if(confMed.length) msg+=` Confira as medidas da${confMed.length>1?'s notas':' nota'} ${confMed.slice(0,5).join(', ')}${confMed.length>5?'...':''}: ${confMed.length>1?'as observações têm':'a observação tem'} vários tamanhos sem a quantidade de cada um, ou quantidades que não batem com os volumes (abra o pedido para ver).`;
   if(semEndereco) msg+=` ${_plural(semEndereco,'nota do PDF ficou de fora','notas do PDF ficaram de fora')}: sem CEP e sem município legíveis — use o XML ${semEndereco===1?'dela':'delas'}.`;
