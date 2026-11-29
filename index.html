@@ -1268,9 +1268,9 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
           <div class="rot-nota" id="cap-volmin-dica">Para o caminhão levar só os pedidos grandes e deixar os pequenos para um veículo menor.</div>
           <div class="rot-nota" id="cap-volmax-nota" aria-live="polite"></div>
         </div>
-        <label class="field-lbl" for="cap-maxped-d" id="cap-maxped-lbl">Máximo de paradas nesta viagem (1 a 20)</label>
-        <div><input type="number" class="field-inp" id="cap-maxped-d" value="8" min="1" max="20"></div>
-        <div style="font-size:11px;color:var(--text3);margin-top:6px" id="cap-maxped-nota">O sistema monta a melhor rota possível com até esse número — pode gerar menos se for mais eficiente.</div>
+        <label class="field-lbl" for="cap-maxped-d" id="cap-maxped-lbl">Máximo de paradas nesta viagem</label>
+        <div><input type="number" class="field-inp" id="cap-maxped-d" value="" min="1" max="500" placeholder="Sem limite" inputmode="numeric" aria-describedby="cap-maxped-nota"></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:6px" id="cap-maxped-nota">Vazio: sem limite. A viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 8 horas. Com um número, o sistema monta a melhor rota com até essa quantidade de paradas.</div>
         <button class="btn-modal-primary" onclick="irConfirmD()">Continuar →</button>
         <button class="btn-modal-sec" onclick="voltarVeiculosD()">← Escolher outro veículo</button>
       </div>
@@ -5451,7 +5451,10 @@ const VEICULOS=[
   {id:'bitruck',nome:'Bitruck',tag:'até 16t',desc:'Truck 3 eixos — cargas pesadas',presets:[10000,12000,16000],cor:'#3b7fd0',img:'assets/veic/bitruck.svg'},
   {id:'carreta',nome:'Carreta',tag:'até 33t',desc:'Articulada — grandes volumes',presets:[20000,27000,32000],cor:'#7c5cc4',img:'assets/veic/carreta.svg'},
 ];
-let vehSel=null, capKgD=0, maxPedD=6, rotaGeradaD=[], fonteDistanciaD='—';
+// Sem limite de paradas: o motor recebe um número que nunca é alcançado (a jornada fecha antes)
+const SEM_LIMITE_PARADAS=500;
+const _limiteParadasTxt=(n,porVeic)=>n>=SEM_LIMITE_PARADAS?'sem limite':`até ${n}${porVeic?' por veículo':''}`;
+let vehSel=null, capKgD=0, maxPedD=SEM_LIMITE_PARADAS, rotaGeradaD=[], fonteDistanciaD='—';
 // Volume que esta viagem pode usar (m³, já com o aproveitamento) e o baú inteiro. 0 = sem limite de volume.
 let capM3D=0, bauM3D=0;
 // Vários veículos de uma vez: a pessoa escolhe a frota do dia e o motor de rotas divide os
@@ -5815,7 +5818,7 @@ function usarMotoristaD(motId){
   vehSel=VEICULOS.find(v=>v.id===m.veiculo_id)||VEICULOS[0];
   document.getElementById('cap-veh-name').textContent=_rotuloVeic(m)+(m.nome?' — '+m.nome:'');
   document.getElementById('cap-kg-d').value=m.cap_kg;
-  document.getElementById('cap-maxped-d').value='8';
+  document.getElementById('cap-maxped-d').value='';
   document.getElementById('presets-row-d').innerHTML='';
   _prepararCubD(_bauDe(m),_carrocDe(m));
   _prepararVolD(vehSel.id);
@@ -5829,7 +5832,7 @@ function selVeicD(id){
   _modoCapD(false);
   document.getElementById('cap-veh-name').textContent=vehSel.nome;
   document.getElementById('cap-kg-d').value='';
-  document.getElementById('cap-maxped-d').value='6';
+  document.getElementById('cap-maxped-d').value='';
   _prepararCubD(_bauDe(null,id));
   _prepararVolD(id);
   document.getElementById('presets-row-d').innerHTML=vehSel.presets.map(p=>
@@ -5851,9 +5854,9 @@ function _modoCapD(frota){
   $id('cap-m3-lbl').hidden=!!frota;
   $id('cap-m3-d').hidden=!!frota;
   $id('cap-vol-wrap').hidden=!!frota;   // limite de volumes: por enquanto só com um veículo
-  $id('cap-maxped-lbl').textContent=frota?'Máximo de paradas por veículo (1 a 20)':'Máximo de paradas nesta viagem (1 a 20)';
-  $id('cap-maxped-nota').textContent=frota?'Vale para cada veículo. O sistema pode usar menos paradas, e menos veículos, se for mais eficiente.'
-    :'O sistema monta a melhor rota possível com até esse número — pode gerar menos se for mais eficiente.';
+  $id('cap-maxped-lbl').textContent=frota?'Máximo de paradas por veículo':'Máximo de paradas nesta viagem';
+  $id('cap-maxped-nota').textContent=frota?'Vazio: sem limite. Com um número, vale para cada veículo. Cada viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 8 horas, e o sistema pode usar menos veículos se for mais eficiente.'
+    :'Vazio: sem limite. A viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 8 horas. Com um número, o sistema monta a melhor rota com até essa quantidade de paradas.';
 }
 function _capTipo(v){ return v.presets[v.presets.length-1]; }
 function selFrotaD(){
@@ -5867,7 +5870,7 @@ function selFrotaD(){
   }
   _modoCapD(true);
   $id('cap-veh-name').textContent='Vários veículos';
-  $id('cap-maxped-d').value='8';
+  $id('cap-maxped-d').value='';
   _prepararCubD(null,'bau');
   $id('cap-m3-d').value='';
   _renderFrotaD();
@@ -6107,7 +6110,10 @@ function irConfirmD(){
   const volMax=frotaModoD?0:_lerVolMax(), volMin=frotaModoD?0:_lerVolMin();
   if(Number.isNaN(volMax)||Number.isNaN(volMin)){ alert('Volumes por pedido: escreva um número inteiro, como 200. Deixe vazio para não limitar.'); return; }
   if(volMax&&volMin&&volMin>volMax){ alert(`Volumes por pedido: o mínimo (${volMin}) passa do máximo (${volMax}). Confira os dois números.`); return; }
-  const maxPed=Math.min(20,Math.max(1,parseInt(document.getElementById('cap-maxped-d').value)||8));
+  // Sem número = sem limite de paradas (28/11/2026): a jornada de 8 h e a capacidade fecham a viagem
+  const mpTxt=String(document.getElementById('cap-maxped-d').value||'').trim(), mpN=parseInt(mpTxt);
+  if(mpTxt&&!(mpN>=1)){ alert('Máximo de paradas: escreva um número, como 20, ou deixe vazio para não limitar.'); return; }
+  const maxPed=mpTxt?Math.min(SEM_LIMITE_PARADAS,mpN):SEM_LIMITE_PARADAS;
   if(frotaModoD){
     frotaD=_montarFrotaD(aprov,maxPed);
     if(!frotaD.length){ alert('Escolha ao menos um veículo.'); return; }
@@ -6140,8 +6146,8 @@ function irConfirmD(){
   document.getElementById('confirm-veh-name').textContent=frotaModoD?`Vários veículos (${frotaD.length})`:vehSel.nome;
   $id('confirm-manual-d').hidden=frotaModoD;   // montar no mapa é com um veículo só
   const cabVeic = frotaModoD
-    ? `Veículos que podem sair <span style="color:var(--text3)">(o sistema usa só os que precisar, dando preferência ${frotaD.some(v=>v.agregado)?'aos próprios, e depois ':''}aos menores${frotaD.some(v=>v.agregado)?'; o agregado entra quando os próprios não dão conta':''})</span>:<ul class="fm-lista">${frotaD.map(v=>`<li><b>${esc(v.nome)}</b> · ${v.capKg.toLocaleString('pt-BR')} kg${v.capM3?` · ${_fmtM3(v.capM3)} m³ (${aprov}% do baú)`:v.carroc==='aberta'?' · aberta':''}${v.motorista?.nome?' · '+esc(v.motorista.nome):''}</li>`).join('')}</ul>Máx. de paradas por veículo: <b>${maxPedD}</b>`
-    : `Capacidade: <b style="color:var(--ac)">${kg.toLocaleString('pt-BR')} kg</b><br>${carrocD!=='bau'?`Carroceria: <b>${esc(_CARROC[carrocD])}</b><br>`:''}${capM3D?`Volume: <b style="color:var(--ac)">${_fmtM3(capM3D)} m³</b> <span style="color:var(--text3)">(${Math.round(capM3D/bauM3D*100)}% do baú de ${_fmtM3(bauM3D)} m³)</span><br>`:''}Máx. de paradas: <b>${maxPedD}</b>`;
+    ? `Veículos que podem sair <span style="color:var(--text3)">(o sistema usa só os que precisar, dando preferência ${frotaD.some(v=>v.agregado)?'aos próprios, e depois ':''}aos menores${frotaD.some(v=>v.agregado)?'; o agregado entra quando os próprios não dão conta':''})</span>:<ul class="fm-lista">${frotaD.map(v=>`<li><b>${esc(v.nome)}</b> · ${v.capKg.toLocaleString('pt-BR')} kg${v.capM3?` · ${_fmtM3(v.capM3)} m³ (${aprov}% do baú)`:v.carroc==='aberta'?' · aberta':''}${v.motorista?.nome?' · '+esc(v.motorista.nome):''}</li>`).join('')}</ul>Máx. de paradas por veículo: <b>${_limiteParadasTxt(maxPedD)}</b>`
+    : `Capacidade: <b style="color:var(--ac)">${kg.toLocaleString('pt-BR')} kg</b><br>${carrocD!=='bau'?`Carroceria: <b>${esc(_CARROC[carrocD])}</b><br>`:''}${capM3D?`Volume: <b style="color:var(--ac)">${_fmtM3(capM3D)} m³</b> <span style="color:var(--text3)">(${Math.round(capM3D/bauM3D*100)}% do baú de ${_fmtM3(bauM3D)} m³)</span><br>`:''}Máx. de paradas: <b>${_limiteParadasTxt(maxPedD)}</b>`;
   document.getElementById('confirm-details-d').innerHTML=`${cabVeic}${rotCidadeD!=='todas'?`<br>Só de: <b>${esc(rotCidadeD)}</b>`:''}<br>Nesta viagem: <b>${oque} pendentes</b>${rotTipoD==='todos'?' <span style="color:var(--text3)">(entregas primeiro, coletas depois)</span>':''}<br>Saída: <b>${esc(DEPOT.name)}</b> às <b>${_hhmm(rotaCtxD.saida)}</b> de <b>${_dataBR(rotaCtxD.data)}</b><br>Fim: <b>${rotaCtxD.volta?'volta ao CD':'na última parada'}</b>${FATOR_TEMPO!==1?`<br>Tempos ajustados ao trânsito: <b>×${FATOR_TEMPO.toLocaleString('pt-BR',{maximumFractionDigits:2})}</b> <span style="color:var(--text3)">(calibrado pelas suas rotas)</span>`:''}${comHora?`<br>Com horário marcado: <b>${comHora}</b>`:''}${outroDia?`<br><span style="color:var(--text3)">${_plural(outroDia,'agendado para outro dia fica','agendados para outro dia ficam')} de fora.</span>`:''}${semLocal?`<br><span style="color:var(--text3)">📍 ${_plural(semLocal,'pedido com ponto a confirmar','pedidos com ponto a confirmar')} no mapa.</span>`:''}${reent?`<br>Reentregas: <b>${reent}</b> <span style="color:var(--text3)">(entram com prioridade)</span>`:''}${espera?`<br><span style="color:var(--text3)">${_plural(espera,'pedido aguarda','pedidos aguardam')} endereço ou instrução e ${espera===1?'fica':'ficam'} de fora (veja em Pedidos).</span>`:''}${sep.fora.length?`<br>${_htmlForaVeic(sep.fora)}`:''}`;
   document.getElementById('rot-step-cap').style.display='none';
   document.getElementById('rot-step-confirm').style.display='block';
@@ -6184,7 +6190,7 @@ async function executarVRPD(){
   // Assim o km sai pelas ruas; os outros ficam pendentes para as próximas viagens.
   const vagas=base.reduce((s,v)=>s+(+v.maxPed||0),0);
   let candidatos=pend; cortadosD=[];
-  if(pend.length>LIMITE_RUAS&&vagas>0&&vagas<LIMITE_RUAS){
+  if(pend.length>LIMITE_RUAS&&vagas>0&&(vagas<LIMITE_RUAS||base.some(v=>+v.maxPed>=SEM_LIMITE_PARADAS))){
     const peso=o=>(+o.prioridade||0)*2+(o.janela_ini!=null?1:0);
     const ord=pend.map(o=>({o, k:peso(o), d:Number.isFinite(+o.lat)&&Number.isFinite(+o.lng)&&o.lat!==null?_haversineKm({lat:+o.lat,lng:+o.lng},DEPOT):1e9}))
       .sort((a,b)=>b.k-a.k||a.d-b.d);
@@ -7061,8 +7067,8 @@ function _renderResultadoD(){
     : `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">${_htmlForaVeic(foraVeicD)}</div>`;
   const msgFora = !fora ? ''
     : ajustada ? `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">${_plural(fora,'pedido pendente ficou','pedidos pendentes ficaram')} fora desta viagem. ${fora===1?'Ele continua':'Eles continuam'} na lista para a próxima.</div>`
-    : frotaVarios ? `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">Os veículos levaram <b>${totalE} de ${totalE+naoAlocD.length}</b> pedidos: o limite foi de ${maxPedD} paradas por veículo e a capacidade de cada um. Os outros ${naoAlocD.length} continuam pendentes para a próxima viagem.${cortadosD.length?` Para medir o km pelas ruas, o cálculo considerou os ${LIMITE_RUAS} mais perto do CD.`:''}${foraJanelaD.length?` Atenção: ${_plural(foraJanelaD.length,'pedido tem','pedidos têm')} horário que não dá para cumprir saindo às ${_hhmm(rotaCtxD.saida)} (NF ${foraJanelaD.slice(0,8).map(esc).join(', ')}).`:''}</div>`
-    : `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">Esta viagem levou <b>${totalE} de ${totalE+naoAlocD.length}</b> pedidos: o limite foi de ${maxPedD} paradas e ${capKgD.toLocaleString('pt-BR')} kg. Os outros ${naoAlocD.length} continuam pendentes para a próxima viagem (gere outra com o próximo veículo).${cortadosD.length?` Para medir o km pelas ruas, o cálculo considerou os ${LIMITE_RUAS} mais perto do CD.`:''}${foraJanelaD.length?` Atenção: ${_plural(foraJanelaD.length,'pedido tem','pedidos têm')} horário que não dá para cumprir saindo às ${_hhmm(rotaCtxD.saida)} (NF ${foraJanelaD.slice(0,8).map(esc).join(', ')}).`:''}</div>`;
+    : frotaVarios ? `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">Os veículos levaram <b>${totalE} de ${totalE+naoAlocD.length}</b> pedidos: ${maxPedD>=SEM_LIMITE_PARADAS?'o limite foi a capacidade e a jornada de cada um':`o limite foi de ${maxPedD} paradas por veículo e a capacidade de cada um`}. Os outros ${naoAlocD.length} continuam pendentes para a próxima viagem.${cortadosD.length?` Para medir o km pelas ruas, o cálculo considerou os ${LIMITE_RUAS} mais perto do CD.`:''}${foraJanelaD.length?` Atenção: ${_plural(foraJanelaD.length,'pedido tem','pedidos têm')} horário que não dá para cumprir saindo às ${_hhmm(rotaCtxD.saida)} (NF ${foraJanelaD.slice(0,8).map(esc).join(', ')}).`:''}</div>`
+    : `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">Esta viagem levou <b>${totalE} de ${totalE+naoAlocD.length}</b> pedidos: ${maxPedD>=SEM_LIMITE_PARADAS?`o limite foi ${capKgD.toLocaleString('pt-BR')} kg e a jornada de 8 horas`:`o limite foi de ${maxPedD} paradas e ${capKgD.toLocaleString('pt-BR')} kg`}. Os outros ${naoAlocD.length} continuam pendentes para a próxima viagem (gere outra com o próximo veículo).${cortadosD.length?` Para medir o km pelas ruas, o cálculo considerou os ${LIMITE_RUAS} mais perto do CD.`:''}${foraJanelaD.length?` Atenção: ${_plural(foraJanelaD.length,'pedido tem','pedidos têm')} horário que não dá para cumprir saindo às ${_hhmm(rotaCtxD.saida)} (NF ${foraJanelaD.slice(0,8).map(esc).join(', ')}).`:''}</div>`;
   // custo estimado de todas as rotas (só se todas tiverem o tipo do veículo)
   const cs=rotas.map(_custoRotaD);
   const cTot=cs.length&&cs.every(Boolean)?{total:cs.reduce((a,c)=>a+c.total,0), semFixo:cs.some(c=>c.semFixo), semManut:cs.some(c=>c.semManut),

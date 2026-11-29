@@ -82,7 +82,7 @@ function motor(body) {
     ok(await p.isVisible('#btn-frota-d'), 'a escolha do veículo tem "Vários veículos de uma vez"');
     await p.click('#btn-frota-d'); await p.waitForTimeout(200);
     ok(await p.isVisible('#cap-frota-d') && !(await p.isVisible('#cap-kg-d')) && !(await p.isVisible('#cap-m3-d')), 'vários veículos: mostra a frota e esconde a capacidade de um veículo só');
-    ok((await p.inputValue('#cap-maxped-d')) === '8' && /por veículo/.test(await p.textContent('#cap-maxped-lbl')), 'máximo de paradas é por veículo');
+    ok((await p.inputValue('#cap-maxped-d')) === '' && (await p.getAttribute('#cap-maxped-d', 'placeholder')) === 'Sem limite' && /por veículo/.test(await p.textContent('#cap-maxped-lbl')), 'máximo de paradas é por veículo, vazio = sem limite');
     ok((await p.textContent('#fm-n-fiorino')) === '1' && (await p.textContent('#fm-n-vuc')) === '1', 'sem veículo cadastrado, começa com um Fiorino e um VUC');
     await p.click('button[aria-label="Um Fiorino a menos"]');
     await p.click('button[aria-label="Um Truck Toco a mais"]');

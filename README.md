@@ -884,6 +884,20 @@ encaixe 3D de caixas; "40x30x25" solto no texto da nota (sem saber a quantidade,
 (`firebase/database.rules.json`, nós `produtos` e `config/cubagem`). Sem elas, o resto funciona,
 mas salvar medida de produto ou o fator de cubagem dá "O banco recusou" e a tela explica o motivo.
 
+## Máximo de paradas opcional e Mapa sem bolhas (28/11/2026)
+
+- **Máximo de paradas:** o campo começa vazio, e vazio quer dizer sem limite. O motor recebe
+  `SEM_LIMITE_PARADAS` (500), um número que nunca é alcançado. Quem fecha a viagem é a capacidade
+  (kg e m³) e a jornada de 8 h do servidor (15 min por parada). Com um número, vale o número. O antigo
+  teto de 20 caiu. Com mais de 439 pedidos e sem limite, o cálculo usa os 439 mais perto do CD
+  (`LIMITE_RUAS`). Teste: `t_sem_limite_paradas.js`.
+- **Mapa:** saíram as bolhas de cidade e as linhas tracejadas. O pedido ainda sem ponto exato não
+  aparece no mapa. A linha embaixo do mapa conta quantos são e tem o botão "Ver quais"
+  (`verSemPontoMapa`).
+- Testes que falham **depois das 21h (horário de Brasília)**: `t_custo`, `t_custo_veiculo`,
+  `t_reentrega` e `t_km_estimado`. A data em UTC vira o dia seguinte e as rotas de exemplo caem fora
+  do período. Já falhavam antes destas mudanças. Rodar de dia, ou corrigir o fuso nesses testes.
+
 ## Planilha com medidas e pedidos de teste (28/11/2026)
 
 - **Coluna de observação ou medidas na planilha** (Excel ou CSV), com cabeçalho "Observação", "Obs" ou
