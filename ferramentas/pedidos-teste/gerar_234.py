@@ -3,8 +3,8 @@
 Clientes e números das notas são inventados. Os endereços usam ruas e avenidas que
 existem em cada cidade, com números variados, sem CEP: o sistema acha o ponto pelo
 endereço (um CEP inventado poderia levar o ponto para outro lugar).
-As medidas ficam na coluna "Observação", no mesmo formato das notas reais, e o sistema
-calcula o m³ e o tamanho das caixas a partir delas.
+As medidas ficam na coluna "Observação", no mesmo formato das notas reais. A cubagem vem
+calculada nas colunas "Cubagem (m³)" e "Peso cubado (kg)" (fator 300 kg/m³, o rodoviário).
 
 Uso: python3 gerar_234.py saida.xlsx
 """
@@ -118,6 +118,13 @@ def med(c):
     return "X".join(str(v) for v in c)
 
 
+def m3(c):
+    return c[0] * c[1] * c[2] / 1e6
+
+
+FATOR_CUB = 300   # kg por m³, o fator rodoviário mais usado
+
+
 def pedido_pequeno():
     (cx, (a, b)) = R.choice(PEQ)
     if R.random() < 0.3:   # dois tamanhos
@@ -127,38 +134,38 @@ def pedido_pequeno():
         q1, q2 = R.randint(1, 6), R.randint(1, 6)
         peso = sum(R.uniform(a, b) for _ in range(q1)) + sum(R.uniform(a2, b2) for _ in range(q2))
         fmt = R.choice(["{q1}X {m1} + {q2}X {m2}", "{q1} CX {m1} / {q2} CX {m2}"])
-        return q1 + q2, peso, fmt.format(q1=q1, m1=med(cx), q2=q2, m2=med(cx2))
+        return q1 + q2, peso, fmt.format(q1=q1, m1=med(cx), q2=q2, m2=med(cx2)), q1 * m3(cx) + q2 * m3(cx2)
     q = R.choice([1, 1, 2, 2, 3, 4, 5, 6, 8, 10, 12])
     peso = sum(R.uniform(a, b) for _ in range(q))
     fmt = R.choice(["MED {m}", "MEDIDAS: {m} CM", "{m}", "MED {m} CM"])
-    return q, peso, fmt.format(m=med(cx))
+    return q, peso, fmt.format(m=med(cx)), q * m3(cx)
 
 
 def pedido_medio():
     (cx, (a, b)) = R.choice(MED)
     q = R.randint(3, 12)
     peso = sum(R.uniform(a, b) for _ in range(q))
-    return q, peso, "MED {} CM".format(med(cx))
+    return q, peso, "MED {} CM".format(med(cx)), q * m3(cx)
 
 
 def pedido_palete():
     q = R.randint(1, 4)
     alt = R.choice([1.0, 1.2, 1.4])
     peso = sum(R.uniform(250, 900) for _ in range(q))
-    return q, peso, "PALETE 1,20X1,00X{:.2f}".format(alt).replace(".", ",")
+    return q, peso, "PALETE 1,20X1,00X{:.2f}".format(alt).replace(".", ","), q * 1.2 * 1.0 * alt
 
 
 def pedido_comprido():
     q = R.randint(2, 10)
     comp = R.choice([300, 400, 600])
     peso = sum(R.uniform(8, 30) for _ in range(q))
-    return q, peso, "BARRAS {}X20X20 - NÃO EMPILHAR".format(comp)
+    return q, peso, "BARRAS {}X20X20 - NÃO EMPILHAR".format(comp), q * m3((comp, 20, 20))
 
 
 def pedido_pesado():
     q = 1
     peso = R.uniform(300, 600)
-    return q, peso, "MED 80X60X60 - MOTOR, NÃO EMPILHAR"
+    return q, peso, "MED 80X60X60 - MOTOR, NÃO EMPILHAR", m3((80, 60, 60))
 
 
 TIPOS_CARGA = [(pedido_pequeno, 0.72), (pedido_medio, 0.13), (pedido_palete, 0.09),
@@ -193,27 +200,35 @@ def main(saida):
             if nome not in usados:
                 usados.add(nome)
                 break
-        q, peso, obs = sorteia_carga()
+        q, peso, obs, vol_m3 = sorteia_carga()
         if R.random() < 0.06 and "NÃO EMPILHAR" not in obs and "PALETE" not in obs:
             obs += " - FRÁGIL"
-        ln.update(nf=str(nf), tipo=tipo, cliente=nome, vol=q, peso=round(peso, 1), obs=obs)
+        ln.update(nf=str(nf), tipo=tipo, cliente=nome, vol=q, peso=round(peso, 1), obs=obs,
+                  m3=round(vol_m3, 4), cub=round(vol_m3 * FATOR_CUB, 1))
 
     wb = Workbook()
     ws = wb.active
     ws.title = "Pedidos"
-    cab = ["NF", "Tipo", "Cliente", "Endereço", "Número", "Cidade", "UF", "Peso (kg)", "Volumes", "Observação"]
+    cab = ["NF", "Tipo", "Cliente", "Endereço", "Número", "Cidade", "UF", "Peso (kg)", "Volumes", "Cubagem (m³)",
+           "Peso cubado (kg)", "Observação"]
     ws.append(cab)
     for ln in linhas:
-        ws.append([ln["nf"], ln["tipo"], ln["cliente"], ln["rua"], ln["num"], ln["cidade"], "SP", ln["peso"], ln["vol"], ln["obs"]])
+        ws.append([ln["nf"], ln["tipo"], ln["cliente"], ln["rua"], ln["num"], ln["cidade"], "SP", ln["peso"], ln["vol"],
+                   ln["m3"], ln["cub"], ln["obs"]])
+    for row in ws.iter_rows(min_row=2, min_col=10, max_col=10):
+        for c in row:
+            c.number_format = "0.000"
     for c in ws[1]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="0D1B2E")
         c.alignment = Alignment(vertical="center")
-    larg = [10, 10, 44, 42, 9, 24, 5, 11, 10, 46]
+    larg = [10, 10, 44, 42, 9, 24, 5, 11, 10, 13, 16, 46]
     for i, w in enumerate(larg):
         ws.column_dimensions[chr(65 + i)].width = w
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
+    tot = sum(x["m3"] for x in linhas)
+    print(f"cubagem total: {tot:.1f} m³; mediana por pedido: {sorted(x['m3'] for x in linhas)[len(linhas) // 2]:.3f} m³")
     wb.save(saida)
     ent = sum(1 for x in linhas if x["tipo"] == "Entrega")
     print(f"{len(linhas)} pedidos: {ent} entregas, {len(linhas) - ent} coletas -> {saida}")

@@ -5218,15 +5218,17 @@ async function _salvarModeloPlanilha(sig,modelo){
   if(!_modNoBanco()) return 'aparelho';
   try{ await set(ref(db,TP('config/modelos_planilha/'+sig)),JSON.stringify(modelo)); return 'banco'; }catch(e){ return 'aparelho'; }
 }
-function _ciDoModelo(m,headers){
+// Campo que o modelo salvo não conhece (ex.: "Observação ou medidas", de 28/11/2026) vem da
+// leitura automática, para um modelo antigo não esconder uma coluna nova.
+function _ciDoModelo(m,headers,auto){
   const ci={}, i=(m&&m.i)||{};
-  CAMPOS_PLAN.forEach(([k])=>{ const v=i[k]; ci[k]=Number.isInteger(v)&&v>=0&&v<headers.length?v:-1; });
+  CAMPOS_PLAN.forEach(([k])=>{ const v=i[k]; ci[k]=!(k in i)&&auto?auto[k]:(Number.isInteger(v)&&v>=0&&v<headers.length?v:-1); });
   return ci;
 }
 let _ultPlan=null;   // última planilha lida, para "Conferir colunas" refazer a importação
 async function _planilhaParaPedidos(file,headers,rows,tipo,forcar){
   const sig=_sigCab(headers), modelo=forcar?null:await _lerModeloPlanilha(sig);
-  let ci=modelo?_ciDoModelo(modelo,headers):_colunasAuto(headers,rows,tipo), onde=modelo?'salvo':'';
+  let ci=modelo?_ciDoModelo(modelo,headers,_colunasAuto(headers,rows,tipo)):_colunasAuto(headers,rows,tipo), onde=modelo?'salvo':'';
   const faltam=_faltamColunas(ci);
   if(forcar||(!modelo&&faltam.length)){
     const r=await _pedirColunas(headers,rows,forcar?_colunasAuto(headers,rows,tipo):ci,file.name,forcar?[]:faltam,forcar?ci:null);
