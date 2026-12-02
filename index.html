@@ -1268,6 +1268,15 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
           <div class="rot-nota" id="cap-volmin-dica">Para o caminhão levar só os pedidos grandes e deixar os pequenos para um veículo menor.</div>
           <div class="rot-nota" id="cap-volmax-nota" aria-live="polite"></div>
         </div>
+        <div id="cap-peso-wrap">
+          <span class="field-lbl" id="cap-pesoped-lbl">Peso por pedido</span>
+          <div class="presets-row" id="cap-peso-chips" role="group" aria-label="Faixas de peso por pedido"></div>
+          <div class="dup" role="group" aria-labelledby="cap-pesoped-lbl">
+            <div><label class="field-lbl" for="cap-kgmin-d" style="margin-top:0">A partir de (kg)</label><input type="text" class="field-inp" id="cap-kgmin-d" inputmode="decimal" autocomplete="off" placeholder="Sem mínimo" oninput="_renderPesoNota()" aria-describedby="cap-peso-nota"></div>
+            <div><label class="field-lbl" for="cap-kgmax-d" style="margin-top:0">No máximo (kg)</label><input type="text" class="field-inp" id="cap-kgmax-d" inputmode="decimal" autocomplete="off" placeholder="Sem limite" oninput="_renderPesoNota()" aria-describedby="cap-peso-nota"></div>
+          </div>
+          <div class="rot-nota" id="cap-peso-nota" aria-live="polite"></div>
+        </div>
         <label class="field-lbl" for="cap-maxped-d" id="cap-maxped-lbl">Máximo de paradas nesta viagem</label>
         <div><input type="number" class="field-inp" id="cap-maxped-d" value="" min="1" max="500" placeholder="Sem limite" inputmode="numeric" aria-describedby="cap-maxped-nota"></div>
         <div style="font-size:11px;color:var(--text3);margin-top:6px" id="cap-maxped-nota">Vazio: sem limite. A viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 8 horas. Com um número, o sistema monta a melhor rota com até essa quantidade de paradas.</div>
@@ -2198,7 +2207,7 @@ function carregarPedidos(){
       allOrders=Object.entries(data).map(([key,p])=>({
         id:key, nf:String(p.nf||key), tipo:p.tipo==='coleta'?'coleta':'entrega', chave:p.chave||'',
         dest:p.dest||'', endereco:p.endereco||'', uf:p.uf||'',
-        cidade:p.cidade||'Sem cidade', peso:p.peso||100, itens:p.itens||1, semVol:!(+p.itens>0),
+        cidade:p.cidade||'Sem cidade', peso:p.peso||100, semPeso:!(+p.peso>0), itens:p.itens||1, semVol:!(+p.itens>0),
         urgente:p.urgente||false, agendado:p.agendado||false, dataAgendada:p.dataAgendada||'',
         horaEntrega:p.horaEntrega||'', horaFim:p.horaFim||'', rota_atual:p.rota_atual||'', status:p.status||'pendente',
         cep:p.cep||'', geoStatus:p.geoStatus||(p.cep?'pendente':'sem_cep'), bairro:p.bairro||'',
@@ -5743,7 +5752,7 @@ function renderRotCidadeD(inicial){
     : rotCidadeD==='todas' ? `${_plural(n,'pedido entra','pedidos entram')} neste cálculo, de ${_plural(cidades.length,'cidade','cidades')}.`
     : `Só os ${n===1?'pedidos':''}${n===1?'':_plural(n,'pedido','pedidos')} de ${esc(rotCidadeD)}. Os outros continuam pendentes para a próxima viagem.`;
   if($id('cap-m3-nota')&&(vehSel||frotaModoD)) _renderCubNota();
-  if(vehSel&&!frotaModoD) _renderVolNota();
+  if(vehSel&&!frotaModoD){ _renderVolNota(); _renderPesoNota(); }
 }
 let motoristasFirebase={}, motoristasDemo=[], motoristaSelecionadoD=null;
 let chatSessionId='';
@@ -5823,7 +5832,7 @@ function usarMotoristaD(motId){
   document.getElementById('cap-maxped-d').value='';
   document.getElementById('presets-row-d').innerHTML='';
   _prepararCubD(_bauDe(m),_carrocDe(m));
-  _prepararVolD(vehSel.id);
+  _prepararVolD(vehSel.id); _prepararPesoD(vehSel.id);
   document.getElementById('rot-step-veiculo').style.display='none';
   document.getElementById('rot-step-cap').style.display='block';
   renderRotTipoD(true);
@@ -5836,7 +5845,7 @@ function selVeicD(id){
   document.getElementById('cap-kg-d').value='';
   document.getElementById('cap-maxped-d').value='';
   _prepararCubD(_bauDe(null,id));
-  _prepararVolD(id);
+  _prepararVolD(id); _prepararPesoD(id);
   document.getElementById('presets-row-d').innerHTML=vehSel.presets.map(p=>
     `<div class="preset-chip" onclick="setPresetD(${p},this)">${p>=1000?(p/1000)+'t':p+'kg'}</div>`).join('');
   document.getElementById('rot-step-veiculo').style.display='none';
@@ -5856,6 +5865,7 @@ function _modoCapD(frota){
   $id('cap-m3-lbl').hidden=!!frota;
   $id('cap-m3-d').hidden=!!frota;
   $id('cap-vol-wrap').hidden=!!frota;   // limite de volumes: por enquanto só com um veículo
+  $id('cap-peso-wrap').hidden=!!frota;  // faixa de peso por pedido: idem
   $id('cap-maxped-lbl').textContent=frota?'Máximo de paradas por veículo':'Máximo de paradas nesta viagem';
   $id('cap-maxped-nota').textContent=frota?'Vazio: sem limite. Com um número, vale para cada veículo. Cada viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 8 horas, e o sistema pode usar menos veículos se for mais eficiente.'
     :'Vazio: sem limite. A viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 8 horas. Com um número, o sistema monta a melhor rota com até essa quantidade de paradas.';
@@ -6017,9 +6027,9 @@ window.setPresetD=setPresetD;
 const VOL_CHIPS=[10,20,40,60,200];
 // A faixa tem dois lados: "no máximo" (o pedido grande não vai na Fiorino) e "a partir de" (o
 // caminhão leva só os grandes e deixa os pequenos para um veículo menor).
-let volMaxD=0, volMinD=0, foraVeicD=[];
-const _VOL_LS={max:'rotav3_volmax', min:'rotav3_volmin'};
-function _volSalvo(lado,tipo){ try{ const v=+((JSON.parse(localStorage.getItem(_VOL_LS[lado])||'{}')||{})[tipo]); return Number.isInteger(v)&&v>0?v:0; }catch(e){ return 0; } }
+let volMaxD=0, volMinD=0, pesoMaxD=0, pesoMinD=0, foraVeicD=[];
+const _VOL_LS={max:'rotav3_volmax', min:'rotav3_volmin', pmax:'rotav3_kgmax', pmin:'rotav3_kgmin'};
+function _volSalvo(lado,tipo){ try{ const v=+((JSON.parse(localStorage.getItem(_VOL_LS[lado])||'{}')||{})[tipo]); return (lado[0]==='p'?Number.isFinite(v)&&v>0:Number.isInteger(v)&&v>0)?v:0; }catch(e){ return 0; } }   // pmin/pmax: kg pode ter decimal
 function _salvarVol(lado,tipo,v){ try{ const m=JSON.parse(localStorage.getItem(_VOL_LS[lado])||'{}')||{}; if(v>0) m[tipo]=v; else delete m[tipo]; localStorage.setItem(_VOL_LS[lado],JSON.stringify(m)); }catch(e){} }
 function _lerVol(id){ const t=($id(id).value||'').trim(); if(!t) return 0; const v=+t; return Number.isInteger(v)&&v>=1&&v<=100000?v:NaN; }
 const _lerVolMax=()=>_lerVol('cap-volmax-d'), _lerVolMin=()=>_lerVol('cap-volmin-d');
@@ -6034,6 +6044,42 @@ function _prepararVolD(tipo){
 function setVolMaxD(v){ $id('cap-volmax-d').value=v>0?v:''; _renderVolNota(); }
 window.setVolMaxD=setVolMaxD;
 window._renderVolNota=()=>_renderVolNota();   // oninput dos campos
+
+// ── Peso por pedido (02/12/2026) ─────────────────────────────────────────
+// Mesma ideia dos volumes: "a partir de 500 kg" para o caminhão, "até 100 kg" para a Fiorino.
+// Usa o peso real da nota (o mesmo que enche a barrinha); o m³ continua conferido à parte.
+// "a partir de X" inclui X; "no máximo Y" inclui Y. Pedido sem peso na nota não entra numa faixa
+// (contar como 100 kg poderia mandar um palete para a Fiorino). Guardado por tipo de veículo.
+const PESO_CHIPS=[{t:'Qualquer peso',min:0,max:0},{t:'até 30 kg',min:0,max:30},{t:'até 100 kg',min:0,max:100},{t:'até 300 kg',min:0,max:300},{t:'a partir de 500 kg',min:500,max:0}];
+const _kg=n=>`${(+n).toLocaleString('pt-BR',{maximumFractionDigits:1})} kg`;
+function _lerKg(id){ const t=($id(id).value||'').trim(); if(!t) return 0; const v=_numBR(t); return Number.isFinite(v)&&v>0&&v<=100000?v:NaN; }
+function _prepararPesoD(tipo){
+  $id('cap-kgmin-d').value=_volSalvo('pmin',tipo)?String(_volSalvo('pmin',tipo)).replace('.',','):'';
+  $id('cap-kgmax-d').value=_volSalvo('pmax',tipo)?String(_volSalvo('pmax',tipo)).replace('.',','):'';
+  $id('cap-peso-chips').innerHTML=PESO_CHIPS.map((c,i)=>`<button type="button" class="preset-chip" data-i="${i}" onclick="setPesoD(${c.min},${c.max})">${c.t}</button>`).join('');
+  _renderPesoNota();
+}
+function setPesoD(min,max){ $id('cap-kgmin-d').value=min>0?min:''; $id('cap-kgmax-d').value=max>0?max:''; _renderPesoNota(); }
+window.setPesoD=setPesoD;
+window._renderPesoNota=()=>_renderPesoNota();
+function _renderPesoNota(){
+  const el=$id('cap-peso-nota'); if(!el||frotaModoD) return;
+  const min=_lerKg('cap-kgmin-d'), max=_lerKg('cap-kgmax-d');
+  document.querySelectorAll('#cap-peso-chips .preset-chip').forEach(b=>{ const c=PESO_CHIPS[+b.dataset.i], on=c.min===min&&c.max===max; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+  if(Number.isNaN(min)||Number.isNaN(max)){ el.textContent='Escreva o peso em kg, como 300 ou 1.500. Vazio: sem limite.'; return; }
+  if(max&&min&&min>max){ el.textContent=`O mínimo (${_kg(min)}) passa do máximo (${_kg(max)}): nenhum pedido entraria. Confira os dois números.`; return; }
+  if(!max&&!min){ el.textContent='Qualquer peso. Escolha uma faixa para levar só os pedidos leves ou só os pesados. Vale o peso real da nota.'; return; }
+  const lista=_pedidosDaViagem(), kg=o=>+o.peso||0, com=lista.filter(o=>!o.semPeso);
+  const fMax=max?com.filter(o=>kg(o)>max):[], fMin=min?com.filter(o=>kg(o)<min):[], fSem=lista.filter(o=>o.semPeso);
+  const fora=fMax.length+fMin.length+fSem.length, dentro=lista.length-fora;
+  const kgDentro=com.filter(o=>!(max&&kg(o)>max)&&!(min&&kg(o)<min)).reduce((a,o)=>a+kg(o),0);
+  const soma=l=>_kg(l.reduce((a,o)=>a+kg(o),0));
+  const faixa=max&&min?`de ${_kg(min)} a ${_kg(max)}`:max?`até ${_kg(max)}`:`a partir de ${_kg(min)}`;
+  const partes=[fMax.length?`${fMax.length} com mais de ${_kg(max)} (${soma(fMax)})`:'', fMin.length?`${fMin.length} com menos de ${_kg(min)} (${soma(fMin)})`:'', fSem.length?`${fSem.length} sem peso na nota`:''].filter(Boolean);
+  el.textContent=`Na faixa ${faixa}: ${dentro} de ${_plural(lista.length,'pedido','pedidos')}${dentro?` (${_kg(kgDentro)})`:''}.`
+    +(fora?` Ficam fora desta viagem: ${partes.join(', ')}. ${fora===1?'Continua pendente':'Continuam pendentes'} para a próxima.`:'')
+    +(fSem.length?` ${fSem.length===1?'O pedido sem peso só entra':'Os pedidos sem peso só entram'} numa faixa depois de informar o peso.`:'');
+}
 function _renderVolNota(){
   const el=$id('cap-volmax-nota'); if(!el||frotaModoD) return;
   const max=_lerVolMax(), min=_lerVolMin();
@@ -6056,6 +6102,9 @@ function _renderVolNota(){
 function _motivoForaVeiculo(o){
   if(frotaModoD) return null;
   const kg=+o.peso||0, m3=+o.m3||0, vol=+o.itens||1;
+  if((pesoMaxD>0||pesoMinD>0)&&o.semPeso) return {k:'psem', txt:'sem peso na nota: com uma faixa de peso, só entra depois de informar o peso'};
+  if(pesoMaxD>0&&kg>pesoMaxD) return {k:'pmax', txt:`${_kg(kg)}, mais que o máximo de ${_kg(pesoMaxD)} por pedido`};
+  if(pesoMinD>0&&kg<pesoMinD) return {k:'pmin', txt:`${_kg(kg)}, menos que o mínimo de ${_kg(pesoMinD)} por pedido`};
   if(capKgD>0&&kg>capKgD) return {k:'kg', txt:`${kg.toLocaleString('pt-BR')} kg, mais que os ${capKgD.toLocaleString('pt-BR')} kg do veículo`};
   if(capM3D>0&&m3>capM3D+1e-9) return {k:'m3', txt:`${_fmtM3(m3)} m³, mais que os ${_fmtM3(capM3D)} m³ que o baú leva`};
   if(volMaxD>0&&vol>volMaxD) return {k:'vol', txt:`${_vols(vol)}, mais que o limite de ${volMaxD.toLocaleString('pt-BR')}`};
@@ -6074,11 +6123,14 @@ function _resumoForaVeic(fora){
   if(n('m3')) p.push(`${n('m3')} com mais m³ que o baú leva`);
   if(n('vol')) p.push(`${n('vol')} com mais de ${_vols(volMaxD)}`);
   if(n('volmin')) p.push(`${n('volmin')} com menos de ${_vols(volMinD)}`);
+  if(n('pmax')) p.push(`${n('pmax')} com mais de ${_kg(pesoMaxD)} por pedido`);
+  if(n('pmin')) p.push(`${n('pmin')} com menos de ${_kg(pesoMinD)}`);
+  if(n('psem')) p.push(`${n('psem')} sem peso na nota`);
   return p.join(', ');
 }
 // pedido pequeno demais para o caminhão não "deixa de caber": fica fora por escolha
 function _fraseFora(fora){
-  return fora.some(x=>x.m.k==='volmin') ? `${_plural(fora.length,'pedido fica','pedidos ficam')} fora deste veículo`
+  return fora.some(x=>['volmin','pmin','pmax','psem'].includes(x.m.k)) ? `${_plural(fora.length,'pedido fica','pedidos ficam')} fora deste veículo`
     : `${_plural(fora.length,'pedido não cabe','pedidos não cabem')} neste veículo`;
 }
 function _msgNenhumCabe(fora){
@@ -6086,8 +6138,11 @@ function _msgNenhumCabe(fora){
   if(tem('kg')||tem('m3')) dicas.push('escolha um veículo maior');
   if(tem('vol')) dicas.push('aumente o limite de volumes');
   if(tem('volmin')) dicas.push('diminua o mínimo de volumes');
+  if(tem('pmax')) dicas.push('aumente o peso máximo por pedido');
+  if(tem('pmin')) dicas.push('diminua o peso mínimo por pedido');
+  if(tem('psem')) dicas.push('informe o peso nos pedidos');
   const d=dicas.join(' ou ');
-  return `Nenhum pedido desta viagem ${tem('volmin')?'entra':'cabe'} neste veículo: ${_resumoForaVeic(fora)}. ${d.charAt(0).toUpperCase()+d.slice(1)}.`;
+  return `Nenhum pedido desta viagem ${tem('volmin')||tem('pmin')||tem('pmax')||tem('psem')?'entra':'cabe'} neste veículo: ${_resumoForaVeic(fora)}. ${d.charAt(0).toUpperCase()+d.slice(1)}.`;
 }
 function _htmlForaVeic(fora,mapa){
   return `${_fraseFora(fora)}${mapa?` e ${fora.length===1?'não aparece':'não aparecem'} no mapa`:''}: ${esc(_resumoForaVeic(fora))}. `
@@ -6112,6 +6167,9 @@ function irConfirmD(){
   const volMax=frotaModoD?0:_lerVolMax(), volMin=frotaModoD?0:_lerVolMin();
   if(Number.isNaN(volMax)||Number.isNaN(volMin)){ alert('Volumes por pedido: escreva um número inteiro, como 200. Deixe vazio para não limitar.'); return; }
   if(volMax&&volMin&&volMin>volMax){ alert(`Volumes por pedido: o mínimo (${volMin}) passa do máximo (${volMax}). Confira os dois números.`); return; }
+  const pMax=frotaModoD?0:_lerKg('cap-kgmax-d'), pMin=frotaModoD?0:_lerKg('cap-kgmin-d');
+  if(Number.isNaN(pMax)||Number.isNaN(pMin)){ alert('Peso por pedido: escreva o peso em kg, como 300 ou 1.500. Deixe vazio para não limitar.'); return; }
+  if(pMax&&pMin&&pMin>pMax){ alert(`Peso por pedido: o mínimo (${_kg(pMin)}) passa do máximo (${_kg(pMax)}). Confira os dois números.`); return; }
   // Sem número = sem limite de paradas (28/11/2026): a jornada de 8 h e a capacidade fecham a viagem
   const mpTxt=String(document.getElementById('cap-maxped-d').value||'').trim(), mpN=parseInt(mpTxt);
   if(mpTxt&&!(mpN>=1)){ alert('Máximo de paradas: escreva um número, como 20, ou deixe vazio para não limitar.'); return; }
@@ -6125,8 +6183,8 @@ function irConfirmD(){
   bauM3D=bau>0?bau:0; capM3D=bau>0?Math.floor(bau*aprov)/100:0;
   carrocD=frotaModoD?'bau':($id('cap-carroc-d').value||'bau');
   if(frotaModoD) _bauSelD=null;
-  capKgD=kg; maxPedD=maxPed; volMaxD=volMax; volMinD=volMin;
-  if(!frotaModoD&&vehSel){ _salvarVol('max',vehSel.id,volMax); _salvarVol('min',vehSel.id,volMin); }
+  capKgD=kg; maxPedD=maxPed; volMaxD=volMax; volMinD=volMin; pesoMaxD=pMax; pesoMinD=pMin;
+  if(!frotaModoD&&vehSel){ _salvarVol('max',vehSel.id,volMax); _salvarVol('min',vehSel.id,volMin); _salvarVol('pmax',vehSel.id,pMax); _salvarVol('pmin',vehSel.id,pMin); }
   const saidaTxt=document.getElementById('rot-saida-d').value||'07:00';
   rotaCtxD={ data:document.getElementById('rot-data-d').value||_hojeISO(), saida:_min(saidaTxt)??420,
     volta:!!document.getElementById('rot-volta-d')?.checked };

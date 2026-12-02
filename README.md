@@ -964,6 +964,38 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
+## Peso por pedido: só os leves ou só os pesados (02/12/2026)
+
+Na mesma tela, logo abaixo dos volumes, **"Peso por pedido"**: a viagem leva só os pedidos de uma faixa
+de peso. Botões: Qualquer peso, até 30 kg, até 100 kg, até 300 kg e a partir de 500 kg. Dois campos
+para faixa própria: "A partir de (kg)" e "No máximo (kg)". Exemplo: a Fiorino sai com "até 300 kg" e o
+toco com "a partir de 500 kg".
+
+- **Regra:** "a partir de X" **inclui** X; "no máximo Y" **inclui** Y.
+- **Formato:** aceita o jeito brasileiro: 1.500 é mil e quinhentos e 12,5 tem decimal.
+- **Que peso vale:** o **peso real da nota**, o mesmo da barrinha. O m³ continua conferido à parte,
+  contra o baú. O peso cubado não entra na faixa: ele é uma régua de cobrança de frete, e usá-lo
+  aqui contaria o volume duas vezes. O fator 300 kg/m³ é convenção da NTC, não norma da ANTT.
+- **Pedido sem peso na nota:** com uma faixa ligada, fica fora e a tela diz isso. Contar como 100 kg
+  poderia mandar um palete para a Fiorino. Sem faixa, nada muda: ele continua contando como 100 kg
+  na capacidade.
+- **Fora da faixa:** o pedido fica fora desta viagem e continua pendente. Os textos dizem "fica fora
+  deste veículo", não "não cabe".
+- **Nota embaixo dos campos:** conta na hora quantos entram e com quantos kg, e quantos ficam fora,
+  separando mais pesados, mais leves e sem peso.
+- **Confirmação, resultado e mapa de montar:** mostram o motivo de cada pedido em "Ver quais", como
+  nos volumes.
+- **Onde fica guardado:** por tipo de veículo, neste aparelho (`localStorage` `rotav3_kgmin` e
+  `rotav3_kgmax`).
+- **Faixa inválida:** mínimo maior que o máximo, ou texto no lugar do número, não deixa continuar.
+- **Vários veículos:** o campo some, como nos volumes.
+
+A pesquisa de 02/12/2026 orientou os botões, a regra do "a partir de" e o caso do pedido sem peso.
+O até 30 kg vem do limite de encomenda dos Correios, e as faixas de 10 a 200 kg, da planilha NTC de
+carga fracionada.
+
+Teste: `tests/tela/t_peso_pedido.js`.
+
 ## Clicar num ponto do mapa abre o pedido (27/11/2026)
 
 Em qualquer mapa, clicar (notebook) ou tocar (celular) num ponto leva ao pedido. Segurar o dedo
