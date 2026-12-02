@@ -782,6 +782,29 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
 .rel-real{display:grid;gap:9px;font-size:13px;line-height:1.55;color:var(--text);}
 .rel-vazio{text-align:center;color:var(--text2);padding:34px 16px;font-size:14px;}
 .rel-cab-imp{display:none;}
+.rel-acao{background:#fff8e8;border:1px solid rgba(202,138,4,.35);border-radius:14px;padding:12px 15px;margin-bottom:14px;}
+.rel-acao h3{font:800 13.5px var(--sans);color:#7a4f05;margin:0 0 8px;}
+.rel-acao ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:13px;line-height:1.5;color:var(--text);}
+.rel-acao li b{font-variant-numeric:tabular-nums;}
+.kpi-de{font-size:11.5px;color:var(--text2);margin-top:5px;font-variant-numeric:tabular-nums;}
+.kpi-cmp{font-size:11.5px;font-weight:700;color:var(--text2);margin-top:4px;line-height:1.35;}
+.kpi-cmp.bom{color:#0b7a4b;}
+.kpi-cmp.pior{color:#b02a2a;}
+.kpi-est{font-size:.8em;font-weight:700;color:var(--text3);margin-right:3px;}
+.rel-volume{font-size:12.5px;color:var(--text2);margin:-6px 0 14px;line-height:1.6;}
+.rel-resp{display:inline-block;font:700 10.5px var(--body);color:var(--text2);background:var(--s3);border:1px solid var(--border2);border-radius:6px;padding:0 6px;margin-left:7px;white-space:nowrap;vertical-align:1px;}
+.rel-resp.t{color:#7a4f05;background:rgba(250,204,21,.14);border-color:rgba(202,138,4,.3);}
+.rel-sec h3 .btn-link{font:700 12px var(--body);margin-left:10px;}
+.rel-dobra{margin-top:18px;}
+.rel-dobra>summary{cursor:pointer;list-style:none;background:var(--s2);border:1px solid var(--border);border-radius:16px;padding:14px 16px;font:800 14px var(--sans);color:var(--text);display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;}
+.rel-dobra>summary::-webkit-details-marker{display:none;}
+.rel-dobra>summary::before{content:'▸';color:var(--text2);}
+.rel-dobra[open]>summary::before{content:'▾';}
+.rel-dobra>summary small{font:500 12px var(--body);color:var(--text2);}
+.rel-dobra>summary:focus-visible{outline:2px solid var(--ac);outline-offset:2px;}
+.rel-tab .rx{display:none;}
+.rel-tab.todas .rx{display:table-cell;}
+.rel-ajustes{flex-basis:100%;display:flex;gap:6px 14px;align-items:center;font-size:12px;color:var(--text2);flex-wrap:wrap;}
 @media (max-width:640px){
   .rel-mot-l{grid-template-columns:1fr auto;}
   .rel-mot-l .rel-bar{grid-column:1 / -1;}
@@ -796,6 +819,8 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
   .rel-tab{min-width:0;font-size:10.5px;}
   .rel-tab th,.rel-tab td{padding:5px 5px;}
   .rel-cab-imp{display:block;margin-bottom:14px;}
+  .rel-dobra>summary::before{content:'';}
+  .rel-tab .rx{display:table-cell;}
   .kpis{max-width:none;}
 }
 /* ── Montar a rota no mapa, ponto por ponto ──────────────────────────────── */
@@ -1377,7 +1402,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
     <button class="btn-voltar-topo" onclick="irParaPagina('dashboard')"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Voltar ao Dashboard</button>
     <div class="page-head">
       <div class="page-title">Relatórios</div>
-      <div class="page-sub">O que saiu, o que foi entregue e o que não foi — por período, rota e motorista</div>
+      <div class="page-sub">O que saiu, o que foi feito e o que não foi — por período, cliente, motorista e rota</div>
     </div>
     <div class="rel-barra no-print">
       <div class="seg" id="rel-periodo" role="group" aria-label="Período do relatório">
@@ -1390,10 +1415,9 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
       <div class="rel-acoes">
         <button class="btn-sm" id="rel-csv" type="button">Baixar planilha</button>
         <button class="btn-sm" id="rel-imp" type="button">Imprimir / PDF</button>
-        <button class="btn-sm" id="rel-custos" type="button" onclick="abrirCustos()">Custos dos veículos</button>
         <button class="btn-sm" id="rel-ssw" type="button">Baixas para o SSW</button>
-        <button class="btn-sm" id="rel-ssw-cod" type="button">Códigos do SSW</button>
       </div>
+      <div class="rel-ajustes">Ajustes: <button class="btn-link" id="rel-custos" type="button" onclick="abrirCustos()">Custos dos veículos</button><button class="btn-link" id="rel-ssw-cod" type="button">Códigos do SSW</button></div>
     </div>
     <div id="rel-corpo"></div>
   </div>
@@ -2584,35 +2608,79 @@ function _relTitulo(p){
 function _relDiaBR(d){ return d.toLocaleDateString('pt-BR'); }
 function _n(v,c){ return (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:c||0,maximumFractionDigits:c||0}); }
 
-function _relCalcular(){
-  const [ini,fim]=_relIntervalo(relPeriodo);
+// Período anterior do mesmo tamanho (ou o mês anterior), para a comparação dos cartões
+function _relAnterior(p){
+  const h=new Date(); h.setHours(0,0,0,0); const dia=864e5;
+  if(p==='0')     return [new Date(+h-dia), h];
+  if(p==='7')     return [new Date(+h-13*dia), new Date(+h-6*dia)];
+  if(p==='mes')   return [new Date(h.getFullYear(),h.getMonth()-1,1), new Date(h.getFullYear(),h.getMonth(),1)];
+  if(p==='mes-1') return [new Date(h.getFullYear(),h.getMonth()-2,1), new Date(h.getFullYear(),h.getMonth()-1,1)];
+  return [new Date(+h-59*dia), new Date(+h-29*dia)];
+}
+function _relAnteriorNome(p){
+  const de={'0':'de ontem','7':'dos 7 dias anteriores','30':'dos 30 dias anteriores','mes':'do mês passado','mes-1':'do mês retrasado'}[p]||'do período anterior';
+  const a={'0':'a ontem','7':'aos 7 dias anteriores','30':'aos 30 dias anteriores','mes':'ao mês passado','mes-1':'ao mês retrasado'}[p]||'ao período anterior';
+  return {de,a};
+}
+const _pl=(n,um,varios)=>`${_n(n)} ${n===1?um:varios}`;   // _plural com milhar: 1.240 paradas
+const _brl0=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:0,maximumFractionDigits:0});
+// Foto do canhoto da entrega feita: gravada na baixa do pedido (desde 02/12/2026) ou, em rota
+// recente, ainda no link do motorista. undefined: não dá para saber (baixa antiga).
+function _fotoDaBaixa(id,p){
+  const b=p&&p.baixa; if(!b) return undefined;
+  if(typeof b.foto==='boolean') return b.foto;
+  const r=rotasFirebase&&rotasFirebase[b.rota], ao=baixasPorRota&&baixasPorRota[b.rota];
+  if(!r||!ao) return undefined;
+  const i=(Array.isArray(r.paradas)?r.paradas:Object.values(r.paradas||{})).findIndex(x=>x&&_idDe(x)===id);
+  const v=i>=0?ao[i]:null;
+  return v&&v.status==='feito'?!!v.temFoto:undefined;
+}
+function _relCalcular(intervalo){
+  const [ini,fim]=intervalo||_relIntervalo(relPeriodo);
   const dentro=iso=>{ const t=Date.parse(String(iso||'')+'T12:00:00'); return Number.isFinite(t)&&t>=+ini&&t<+fim; };
   const rotas=Object.values(rotasFirebase||{})
     .filter(r=>r&&r.id&&r.status!=='apagada'&&dentro(r.data))
     .sort((a,b)=>String((b.data||'')+b.id).localeCompare(String((a.data||'')+a.id)));
-  const cont={}; rotas.forEach(r=>cont[r.id]={feitos:0,falhas:0});
-  const motivos={};
-  Object.values(pedidosCrus||{}).forEach(p=>{
+  const cont={}, rotaPor={}; rotas.forEach(r=>{ cont[r.id]={feitos:0,falhas:0}; rotaPor[r.id]=r; });
+  const motivos={}, motResp={}, tipo={entrega:{feitos:0,falhas:0},coleta:{feitos:0,falhas:0}};
+  const prim={tent:0,primeira:0}, foto={com:0,sem:0,semLista:[]}, primCli={}, primMot={};
+  Object.entries(pedidosCrus||{}).forEach(([id,p])=>{
     if(!p) return;
-    if(p.baixa && cont[p.baixa.rota]) cont[p.baixa.rota].feitos++;
-    if(p.ocorrencia && cont[p.ocorrencia.rota]){
-      cont[p.ocorrencia.rota].falhas++;
+    const tp=_tipoDe(p), rb=p.baixa&&cont[p.baixa.rota]?p.baixa.rota:null, ro=p.ocorrencia&&cont[p.ocorrencia.rota]?p.ocorrencia.rota:null;
+    if(rb){ cont[rb].feitos++; tipo[tp].feitos++; }
+    if(ro){
+      cont[ro].falhas++; tipo[tp].falhas++;
       const m=String(p.ocorrencia.motivo||'').trim()||'não informado';
       motivos[m]=(motivos[m]||0)+1;
+      const rg=REENT_REGRA[_semAcento(m).trim()]; motResp[m]=rg?rg[2]:'outro';
     }
+    if(!rb&&!ro) return;
+    // 1ª tentativa: do pedido que passou por uma rota do período, feito sem tentativa sem sucesso antes
+    const pri=!!rb&&!(+p.tentativas>0), conta=o=>{ o.tent++; if(pri) o.primeira++; };
+    conta(prim);
+    const cn=String(p.dest||p.cidade||'Sem nome').trim()||'Sem nome';
+    conta(primCli[cn]=primCli[cn]||{tent:0,primeira:0});
+    const mn=String((rotaPor[rb||ro]||{}).motorista||'').trim()||'—';
+    conta(primMot[mn]=primMot[mn]||{tent:0,primeira:0});
+    // canhoto: só a entrega feita
+    if(rb&&tp==='entrega'){ const f=_fotoDaBaixa(id,p); if(f===true) foto.com++; else if(f===false){ foto.sem++; foto.semLista.push({...p,id}); } }
   });
   const linhas=rotas.map(r=>{
     const c=cont[r.id], par=Number(r.num_paradas)||(r.paradas||[]).length;
     const med=_medirRota(r,_horaDeRota(r,null)), hp=r.km_painel, g=r.km_gps;
     // ocupação: o máximo a bordo contra o que o veículo leva (peso) e o que a viagem podia usar do baú (m³)
     const ps=_verLista(r.paradas).filter(Boolean), cg=_perfilCarga(ps), vl=_perfilVolume(ps);
+    // paradas sem baixa (índice na rota, que é o do link do motorista)
+    const todas=Array.isArray(r.paradas)?r.paradas:Object.values(r.paradas||{});
+    const semLista=todas.map((x,i)=>({x,i})).filter(({x})=>{ if(!x) return false; const c=pedidosCrus&&pedidosCrus[_idDe(x)];
+      return !(c&&((c.baixa&&c.baixa.rota===r.id)||(c.ocorrencia&&c.ocorrencia.rota===r.id))); });
     const capKg=+r.cap_kg||0, capM3=+r.cap_m3||0;
     // custo: o guardado na confirmação; rota antiga: calculado agora pelo tipo do veículo
     const cus=r.custo&&Number.isFinite(+r.custo.total)?+r.custo.total
       :(x=>x?x.total:null)(_custoRota(Number(r.km)||0,Number(r.tempo_min)||0,r.veiculo_tipo||_tipoPeloNome(r.veiculo)));
     return { id:r.id, data:r.data||'', veiculo:r.veiculo||'', placa:_placaNorm(r.placa), agregado:!!(r.custo&&r.custo.agregado),
       motorista:(r.motorista||'').trim()||'—', custo:cus, ps,
-      paradas:par, feitos:c.feitos, falhas:c.falhas, semBaixa:Math.max(0,par-c.feitos-c.falhas),
+      paradas:par, feitos:c.feitos, falhas:c.falhas, semBaixa:Math.max(0,par-c.feitos-c.falhas), semLista,
       km:Number(r.km)||0, min:Number(r.tempo_min)||0, peso:Number(r.peso_total)||0,
       devolvida:r.status==='devolvida', fonte:r.fonte_dist||'—', reta:_eReta(r.fonte_dist),
       // realizado: km do painel (fotos do motorista), km pelo GPS, tempo e ordem pelas baixas
@@ -2638,6 +2706,17 @@ function _relCalcular(){
       const c=cli[nome]=cli[nome]||{nome,custo:0,paradas:0};
       c.custo+=soma>0?r.custo*pt[i]/soma:r.custo/Math.max(1,r.ps.length); c.paradas++; });
   });
+  // por cliente (destinatário; na coleta, o remetente): o que passou pelas rotas do período
+  const cliT={};
+  linhas.forEach(r=>r.ps.forEach(x=>{
+    const nome=String(x.dest||x.cidade||'Sem nome').trim()||'Sem nome', c=pedidosCrus&&pedidosCrus[_idDe(x)];
+    const t=cliT[nome]=cliT[nome]||{nome,paradas:0,feitos:0,falhas:0,peso:0,pesoTax:0,custo:0,comCusto:false};
+    t.paradas++; t.peso+=+x.peso||0; t.pesoTax+=Math.max(+x.peso||0,(+x.m3||0)*FATOR_CUB);
+    if(c&&c.baixa&&c.baixa.rota===r.id) t.feitos++;
+    else if(c&&c.ocorrencia&&c.ocorrencia.rota===r.id) t.falhas++;
+  }));
+  Object.values(cli).forEach(c=>{ if(cliT[c.nome]){ cliT[c.nome].custo=c.custo; cliT[c.nome].comCusto=true; } });
+  Object.values(cliT).forEach(t=>{ const q=primCli[t.nome]; t.tent=q?q.tent:0; t.primeira=q?q.primeira:0; });
   // por veículo (a placa; sem placa, o nome): viagens, km planejado e realizado (painel ou GPS) e custo
   const vei={};
   linhas.forEach(r=>{
@@ -2662,7 +2741,11 @@ function _relCalcular(){
     if(r.kmGps!=null){ real.kmGps+=r.kmGps; real.kmPlanGps+=r.km; real.rotasGps++; }
   });
   real.rz=_mediana(real.razoes);
-  return { ini, fim, linhas, tot, motivos, real, custo,
+  Object.values(mot).forEach(m=>{ const q=primMot[m.nome]; m.tent=q?q.tent:0; m.primeira=q?q.primeira:0; });
+  const feitosCusto=cusR.reduce((a,r)=>a+r.feitos,0);
+  return { ini, fim, linhas, tot, motivos, motResp, tipo, prim, foto, real, custo,
+    custoFeito:feitosCusto?custo.total/feitosCusto:null,
+    clientes:Object.values(cliT).sort((a,b)=>b.paradas-a.paradas||a.nome.localeCompare(b.nome)),
     motoristas:Object.values(mot).sort((a,b)=>b.paradas-a.paradas) };
 }
 // "1,3×" e "+12%": como o relatório mostra a comparação com o planejado
@@ -2699,7 +2782,7 @@ function _relBlocoCusto(d){
   const c=d.custo;
   if(!c.rotas) return `<div class="card rel-sec"><h3>Custo das rotas</h3><div class="rel-vazio" style="padding:14px">Sem custo: as rotas do período não têm o tipo do veículo. As próximas rotas confirmadas já guardam o custo.</div></div>`;
   const cfg=_custos(), falta=VEICULOS.some(v=>{ const x=cfg.tipos[v.id]; return !x||!x.manut||!x.diaria; });
-  const top=c.clientes.slice(0,10), vs=c.veiculos;
+  const vs=c.veiculos;
   const tabV=vs.length>1||vs.some(v=>v.placa)?`<div class="rel-wrap" style="margin-bottom:12px"><table class="rel-tab"><thead><tr><th>Veículo</th><th class="num">Viagens</th><th class="num">Km planejado</th><th class="num">Km realizado</th><th class="num">Custo</th><th class="num">Por km</th></tr></thead>
       <tbody>${vs.map(x=>`<tr><td>${esc(x.nome)}${x.placa&&!_placaNorm(x.nome).includes(x.placa)?' · '+esc(_placaFmt(x.placa)):''}${x.agregado?' <small>(agregado)</small>':''}</td><td class="num">${x.rotas}</td><td class="num">${_n(x.km,0)}</td>
         <td class="num">${x.comReal?`${_n(x.kmReal,0)}${x.comReal<x.rotas?` <small>(${x.comReal} de ${x.rotas} viagens)</small>`:''}`:'—'}</td>
@@ -2708,9 +2791,7 @@ function _relBlocoCusto(d){
     <div class="rel-real"><div>💰 <b>${_brl(c.total)}</b> em ${_plural(c.rotas,'rota','rotas')}, ${_brl(c.total/Math.max(1,c.paradas))} por parada planejada.
       <span class="rz-sub">${_custosProprios()?'':`<b>${AVISO_CUSTO_REF}</b> `}Estimativa: km × R$/km + horas × R$/hora + diária. ${falta?'Pneus, manutenção ou diária ainda sem valor em algum veículo: o custo real é maior. ':''}<button type="button" class="btn-link" onclick="abrirCustos()">Custos dos veículos</button></span></div></div>
     ${tabV}
-    ${top.length?`<div class="rel-wrap"><table class="rel-tab"><thead><tr><th>Cliente</th><th class="num">Paradas</th><th class="num">Custo</th><th class="num">Por parada</th></tr></thead>
-      <tbody>${top.map(x=>`<tr><td>${esc(x.nome)}</td><td class="num">${x.paradas}</td><td class="num">${_brl(x.custo)}</td><td class="num">${_brl(x.custo/Math.max(1,x.paradas))}</td></tr>`).join('')}</tbody></table></div>
-      <div class="rel-nota" style="margin-top:8px">Cada rota é dividida entre as paradas pelo peso taxado (o maior entre o peso real e o cubado), como no frete-peso.${c.clientes.length>10?` Mostrando os 10 de maior custo, de ${c.clientes.length}.`:''}</div>`:''}
+    ${c.clientes.length?`<div class="rel-nota" style="margin-top:4px">O custo de cada cliente está em <b>Por cliente</b>: cada rota é dividida entre as paradas pelo peso taxado (o maior entre o peso real e o cubado), como no frete-peso.</div>`:''}
   </div>`;
 }
 function _relBlocoRealizado(d){
@@ -2766,6 +2847,84 @@ function _relBlocoCubado(d){
     ${lista.length>MAX?`<div class="rel-nota" style="margin:8px 0 0">Mostrando os ${MAX} de maior diferença, de ${lista.length}.</div>`:''}
   </div>`;
 }
+// "Precisa de atenção": o que alguém tem de resolver, com a lista de cada item
+let _relAcaoListas={};
+function _relBlocoAcao(d){
+  const hoje=_hojeISO(), agora=Date.now();
+  const semB=d.linhas.filter(r=>r.data&&r.data<hoje).flatMap(r=>r.semLista.map(o=>({...o,r})));
+  const parados=Object.entries(pedidosCrus||{}).filter(([,p])=>p&&(p.status||'pendente')==='pendente'&&p.reentrega
+    &&(p.reentrega.sit==='endereco'||p.reentrega.sit==='instrucao')&&+p.reentrega.desde>0&&+p.reentrega.desde<agora-864e5)
+    .map(([id,p])=>({...p,id}));
+  _relAcaoListas={semBaixa:semB, semFoto:d.foto.semLista, parados};
+  const L=[], ver=k=>` <button type="button" class="btn-link" onclick="relVerAcao('${k}')">Ver quais</button>`;
+  if(semB.length) L.push(`<li><b>${_n(semB.length)}</b> ${semB.length===1?'parada ficou':'paradas ficaram'} sem baixa em rotas de dias anteriores.${ver('semBaixa')}</li>`);
+  if(d.foto.sem) L.push(`<li><b>${_n(d.foto.sem)}</b> ${d.foto.sem===1?'entrega feita está':'entregas feitas estão'} sem a foto do canhoto.${ver('semFoto')}</li>`);
+  if(parados.length) L.push(`<li><b>${_n(parados.length)}</b> ${parados.length===1?'pedido espera':'pedidos esperam'} há mais de 1 dia a correção do endereço ou a instrução do embarcador.${ver('parados')}</li>`);
+  return L.length?`<div class="rel-acao" role="region" aria-label="Precisa de atenção"><h3>Precisa de atenção</h3><ul>${L.join('')}</ul></div>`:'';
+}
+function relVerAcao(k){
+  const l=_relAcaoListas[k]||[], MAX=50, quando=ts=>ts?`${new Date(+ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} ${_horaTs(+ts)}`:'';
+  let tit='', sub='', itens=[];
+  if(k==='semBaixa'){ tit=_pl(l.length,'parada sem baixa','paradas sem baixa');
+    sub='Rotas de dias anteriores em que ninguém marcou entregue, coletado ou não realizado.';
+    itens=l.slice(0,MAX).map(o=>_itemParada(o.x,null,{motivo:`Sem baixa na rota de ${_dataBR(o.r.data)}${o.r.veiculo?' · '+o.r.veiculo:''}${o.r.motorista&&o.r.motorista!=='—'?' · '+o.r.motorista:''}`})); }
+  else if(k==='semFoto'){ tit=_pl(l.length,'entrega sem foto do canhoto','entregas sem foto do canhoto');
+    sub='A baixa foi feita sem foto. Peça o canhoto ao motorista antes de fechar o faturamento.';
+    itens=l.slice(0,MAX).map(p=>_itemParada(p,null,{motivo:`Entregue ${quando(p.baixa.hora)}${p.baixa.recebedor?' · recebido por '+p.baixa.recebedor:''} · sem foto`})); }
+  else if(k==='parados'){ tit=_pl(l.length,'pedido esperando resposta','pedidos esperando resposta');
+    sub='Corrija o endereço no pedido ou registre a instrução do embarcador para ele voltar à fila.';
+    itens=l.slice(0,MAX).map(p=>_itemParada(p,null,{motivo:`${p.reentrega.sit==='endereco'?'Aguarda a correção do endereço':'Aguarda a instrução do embarcador'} desde ${quando(p.reentrega.desde)}${p.reentrega.motivo?' · '+p.reentrega.motivo:''}`})); }
+  if(!itens.length) return;
+  _mostrarParada(tit,sub,itens,l.length>MAX?`Mostrando ${MAX} de ${l.length}.`:'');
+}
+window.relVerAcao=relVerAcao;
+function relColunas(b){
+  const t=b.closest('.rel-sec').querySelector('.rel-tab'), on=!t.classList.contains('todas');
+  t.classList.toggle('todas',on); b.setAttribute('aria-expanded',String(on)); b.textContent=on?'Menos colunas':'Mais colunas';
+}
+window.relColunas=relColunas;
+// Cartões: taxas que dizem como a operação foi, com a comparação ao período anterior
+function _relCartoes(d,ant){
+  const {de:antDe,a:antA}=_relAnteriorNome(relPeriodo);
+  const taxa=t=>{ const b=t.feitos+t.falhas; return b?t.feitos/b*100:null; };
+  const pct=v=>v==null?'—':_n(Math.round(v))+'%';
+  const cmpPct=(a,b)=>{ if(a==null) return '';
+    if(b==null) return `<div class="kpi-cmp">Sem dado ${antDe} para comparar</div>`;
+    const x=Math.round(a)-Math.round(b), pt=Math.abs(x)===1?'ponto':'pontos';
+    return x? `<div class="kpi-cmp ${x>0?'bom':'pior'}">${x>0?'▲':'▼'} ${_n(Math.abs(x))} ${pt} ${x>0?'acima':'abaixo'} ${antDe}</div>`
+            : `<div class="kpi-cmp">Igual ${antA}</div>`; };
+  const card=(lbl,val,de,cmp)=>`<div class="kpi"><div class="kpi-val">${val}</div><div class="kpi-lbl">${lbl.toUpperCase()}</div>${de?`<div class="kpi-de">${de}</div>`:''}${cmp||''}</div>`;
+  const de=(f,t,u1,u2)=>t?`${_n(f)} de ${_pl(t,u1,u2)}`:'Nenhuma no período';
+  const C=[];
+  const e=d.tipo.entrega, ea=ant.tipo.entrega, eb=e.feitos+e.falhas;
+  C.push(card('Sucesso nas entregas',pct(taxa(e)),de(e.feitos,eb,'entrega com baixa','entregas com baixa'),cmpPct(taxa(e),taxa(ea))));
+  const c=d.tipo.coleta, ca=ant.tipo.coleta, cb=c.feitos+c.falhas;
+  if(cb||ca.feitos+ca.falhas) C.push(card('Sucesso nas coletas',pct(taxa(c)),de(c.feitos,cb,'coleta com baixa','coletas com baixa'),cmpPct(taxa(c),taxa(ca))));
+  const p1=d.prim.tent?d.prim.primeira/d.prim.tent*100:null, p1a=ant.prim.tent?ant.prim.primeira/ant.prim.tent*100:null;
+  C.push(card('Feitos na 1ª tentativa',pct(p1),d.prim.tent?`${_n(d.prim.primeira)} de ${_pl(d.prim.tent,'pedido','pedidos')}`:'Nenhum no período',cmpPct(p1,p1a)));
+  const fk=d.foto.com+d.foto.sem, fka=ant.foto.com+ant.foto.sem;
+  if(fk) C.push(card('Canhotos com foto',pct(d.foto.com/fk*100),`${_n(d.foto.com)} de ${_pl(fk,'entrega feita','entregas feitas')}`,cmpPct(d.foto.com/fk*100,fka?ant.foto.com/fka*100:null)));
+  if(d.custoFeito!=null){
+    let cmp=`<div class="kpi-cmp">Sem dado ${antDe} para comparar</div>`;
+    if(ant.custoFeito){ const x=Math.round((d.custoFeito/ant.custoFeito-1)*100);
+      cmp=x?`<div class="kpi-cmp ${x<0?'bom':'pior'}">${x>0?'▲':'▼'} ${_n(Math.abs(x))}% ${x>0?'acima':'abaixo'} ${antDe}</div>`:`<div class="kpi-cmp">Igual ${antA}</div>`; }
+    C.push(card('Custo por parada feita',`<span class="kpi-est" title="Estimado pelos custos dos veículos">≈</span>${_brl0(d.custoFeito)}`,'estimado pelos custos dos veículos',cmp));
+  }
+  return `<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-width:none;gap:11px">${C.join('')}</div>`;
+}
+// Por cliente: o desempenho e o custo de cada um (destinatário; na coleta, o remetente)
+function _relBlocoClientes(d){
+  const L=d.clientes; if(!L.length) return '';
+  const MAX=15, comCusto=L.some(x=>x.comCusto);
+  const pc=(a,b)=>b?_n(Math.round(a/b*100))+'%':'—';
+  return `<div class="card rel-sec"><h3>Por cliente</h3><div class="rel-rola">Arraste a tabela para o lado para ver o resto.</div><div class="rel-wrap"><table class="rel-tab">
+    <thead><tr><th>Cliente</th><th class="num">Paradas</th><th class="num">Feitas</th><th class="num">Não feitas</th><th class="num">Sucesso</th><th class="num">1ª tentativa</th><th class="num">Peso</th>${comCusto?'<th class="num">Custo ≈</th><th class="num">Por kg ≈</th>':''}</tr></thead>
+    <tbody>${L.slice(0,MAX).map(x=>`<tr><td>${esc(x.nome)}</td><td class="num">${_n(x.paradas)}</td><td class="num">${_n(x.feitos)}</td>
+      <td class="num${x.falhas?' ruim':''}">${_n(x.falhas)}</td><td class="num">${pc(x.feitos,x.feitos+x.falhas)}</td><td class="num">${pc(x.primeira,x.tent)}</td>
+      <td class="num">${_n(Math.round(x.peso))} kg</td>${comCusto?`<td class="num">${x.comCusto?_brl0(x.custo):'—'}</td><td class="num">${x.comCusto&&x.pesoTax>0?_brl(x.custo/x.pesoTax):'—'}</td>`:''}</tr>`).join('')}</tbody></table></div>
+    <div class="rel-nota" style="margin-top:8px">Cliente é o destinatário; na coleta, o remetente.${comCusto?' O custo de cada rota é dividido entre as paradas pelo peso taxado (o maior entre o peso real e o cubado), como no frete-peso; "por kg" é esse custo dividido pelo peso taxado do cliente.':''}${L.length>MAX?` Mostrando os ${MAX} com mais paradas, de ${L.length}. A planilha traz todos.`:''}</div></div>`;
+}
+let _relEficAberto=false;
 function renderRelatorios(){
   const d=_relDadosAtuais=_relCalcular();
   const alvo=document.getElementById('rel-corpo'); if(!alvo) return;
@@ -2792,60 +2951,55 @@ function renderRelatorios(){
     : d.tot.semFonte
     ? `<div class="rel-alerta leve">${d.tot.semFonte} ${d.tot.semFonte===1?'rota é anterior':'rotas são anteriores'} ao registro de como a distância foi medida.</div>`
     : '';
-  const comBaixa=d.tot.feitos+d.tot.falhas;
-  const pct=comBaixa?Math.round(d.tot.feitos/comBaixa*100):null;
-
-  const kpis=`<div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(128px,1fr));max-width:none;gap:11px">
-    ${[['Rotas',_n(d.tot.rotas),''],
-       ['Paradas planejadas',_n(d.tot.paradas),''],
-       ['Entregues / coletados',_n(d.tot.feitos),''],
-       ['Não realizados',_n(d.tot.falhas),d.tot.falhas?'ruim':''],
-       ['Sucesso nas baixas',pct===null?'—':pct+'%',''],
-       ['Km planejado',_n(d.tot.km,1),''],
-       ...(d.custo.rotas?[['Custo estimado',`<span style="font-size:20px">${_brl(d.custo.total)}</span>`,'']]:[]),
-       ['Peso',_n(d.tot.peso)+'<small style="font-size:14px;font-weight:700;margin-left:3px">kg</small>','']]
-      .map(([l,v,c])=>`<div class="kpi"><div class="kpi-val${c?' ':''}" ${c?'style="color:#b02a2a"':''}>${v}</div>
-        <div class="kpi-lbl">${l.toUpperCase()}</div></div>`).join('')}
-  </div>`;
+  const ant=_relCalcular(_relAnterior(relPeriodo));
+  const kpis=_relCartoes(d,ant);
+  const volume=`<div class="rel-volume">${_pl(d.tot.rotas,'rota','rotas')} · ${_pl(d.tot.paradas,'parada planejada','paradas planejadas')} · ${_n(d.tot.feitos)} ${d.tot.feitos===1?'feita':'feitas'} · ${_n(d.tot.falhas)} não ${d.tot.falhas===1?'feita':'feitas'} · ${_n(d.tot.peso)} kg · ${_n(d.tot.km)} km planejados${d.custo.rotas?` · custo estimado ${_brl0(d.custo.total)}`:''}</div>`;
 
   const mot=Object.entries(d.motivos).sort((a,b)=>b[1]-a[1]);
   const maxM=mot.length?mot[0][1]:1;
-  const blocoMotivos=mot.length?`<div class="card rel-sec"><h3>Por que não foi entregue</h3>
-    <div class="rel-mot">${mot.map(([m,q])=>`<div class="rel-mot-l"><span>${esc(m)}</span>
+  const tag=m=>d.motResp[m]==='transp'?'<span class="rel-resp t">transportadora</span>':d.motResp[m]==='dest'?'<span class="rel-resp">cliente</span>':'';
+  const blocoMotivos=mot.length?`<div class="card rel-sec"><h3>Por que não foi feito</h3>
+    <div class="rel-mot">${mot.map(([m,q])=>`<div class="rel-mot-l"><span>${esc(m)}${tag(m)}</span>
       <div class="rel-bar"><i style="width:${Math.round(q/maxM*100)}%"></i></div>
-      <span class="rel-mot-v">${q}</span></div>`).join('')}</div></div>`
-    :`<div class="card rel-sec"><h3>Por que não foi entregue</h3>
+      <span class="rel-mot-v">${q}</span></div>`).join('')}</div>
+    <div class="rel-nota" style="margin-top:10px">"cliente": motivo do destinatário ou do embarcador, que costuma ser cobrado como reentrega se o contrato prevê. "transportadora": motivo da operação.${d.tipo.coleta.falhas?` Não feitos: ${_plural(d.tipo.entrega.falhas,'entrega','entregas')} e ${_plural(d.tipo.coleta.falhas,'coleta','coletas')}.`:''}</div></div>`
+    :`<div class="card rel-sec"><h3>Por que não foi feito</h3>
       <div class="rel-vazio" style="padding:14px">Nenhuma ocorrência registrada no período.</div></div>`;
 
-  const tabRotas=`<div class="card rel-sec"><h3>Rotas do período</h3><div class="rel-rola">Arraste a tabela para o lado para ver o resto.</div><div class="rel-wrap"><table class="rel-tab">
+  const rx=' rx';   // colunas que aparecem com "Mais colunas", na impressão e na planilha
+  const tabRotas=`<div class="card rel-sec"><h3>Rotas do período<button type="button" class="btn-link" aria-expanded="false" onclick="relColunas(this)">Mais colunas</button></h3><div class="rel-rola">Arraste a tabela para o lado para ver o resto.</div><div class="rel-wrap"><table class="rel-tab">
     <thead><tr><th>Data</th><th>Veículo</th><th>Motorista</th><th class="num">Paradas</th>
       <th class="num">Feitas</th><th class="num">Não feitas</th><th class="num">Sem baixa</th>
-      <th class="num">Km</th><th>Medida</th>
-      <th class="num">Km painel</th><th class="num">Km GPS</th><th class="num">Tempo real</th><th class="num">Fora da ordem</th><th class="num">Ocupação</th><th class="num">Custo</th></tr></thead>
+      <th class="num">Km</th><th class="${rx.trim()}">Medida</th>
+      <th class="num${rx}">Km painel</th><th class="num${rx}">Km GPS</th><th class="num${rx}">Tempo real</th><th class="num${rx}">Fora da ordem</th><th class="num">Ocupação</th><th class="num">Custo ≈</th></tr></thead>
     <tbody>${d.linhas.map(r=>`<tr><td>${esc(_dataBR(r.data))}${r.devolvida?' <span style="color:var(--text3)">(devolvida)</span>':''}</td>
       <td>${esc(r.veiculo)}</td><td>${esc(r.motorista)}</td>
       <td class="num">${r.paradas}</td><td class="num">${r.feitos}</td>
-      <td class="num${r.falhas?' ruim':''}">${r.falhas}</td><td class="num">${r.semBaixa}</td>
-      <td class="num">${_n(r.km,1)}</td>
-      <td${r.reta?' class="ruim"':''}>${esc(_rotuloFonte(r.fonte))}</td>
-      <td class="num">${r.kmPainel==null?'—':_n(r.kmPainel,1)}</td>
-      <td class="num">${r.kmGps==null?'—':_n(r.kmGps,1)}</td>
-      <td class="num">${_vezes(r.rz)}</td>
-      <td class="num${r.fora?' ruim':''}">${r.feitasMed>=2?r.fora:'—'}</td>
+      <td class="num${r.falhas?' ruim':''}">${r.falhas}</td><td class="num${r.semBaixa&&r.data<_hojeISO()?' ruim':''}">${r.semBaixa}</td>
+      <td class="num">${r.reta?'<span title="Estimado em linha reta">≈</span>':''}${_n(r.km)}</td>
+      <td class="${r.reta?'ruim':''}${rx}">${esc(_rotuloFonte(r.fonte))}</td>
+      <td class="num${rx}">${r.kmPainel==null?'—':_n(r.kmPainel)}</td>
+      <td class="num${rx}">${r.kmGps==null?'—':_n(r.kmGps)}</td>
+      <td class="num${rx}">${_vezes(r.rz)}</td>
+      <td class="num${r.fora?' ruim':''}${rx}">${r.feitasMed>=2?r.fora:'—'}</td>
       <td class="num${(r.pctKg||0)>100.5||(r.pctM3||0)>100.5?' ruim':''}">${r.pctKg==null?'—':Math.round(r.pctKg)+'% peso'}${r.pctM3!=null?'<br>'+Math.round(r.pctM3)+'% vol.':''}</td>
-      <td class="num">${r.custo==null?'—':_brl(r.custo)}</td></tr>`).join('')}</tbody>
+      <td class="num">${r.custo==null?'—':_brl0(r.custo)}</td></tr>`).join('')}</tbody>
   </table></div></div>`;
 
   const tabMot=`<div class="card rel-sec"><h3>Por motorista</h3><div class="rel-rola">Arraste a tabela para o lado para ver o resto.</div><div class="rel-wrap"><table class="rel-tab">
     <thead><tr><th>Motorista</th><th class="num">Rotas</th><th class="num">Paradas</th>
-      <th class="num">Feitas</th><th class="num">Não feitas</th><th class="num">Sucesso</th>
+      <th class="num">Feitas</th><th class="num">Não feitas</th><th class="num">Sucesso</th><th class="num">1ª tentativa</th>
       <th class="num">Km</th></tr></thead>
     <tbody>${d.motoristas.map(m=>{const cb=m.feitos+m.falhas;
       return `<tr><td>${esc(m.nome)}</td><td class="num">${m.rotas}</td><td class="num">${m.paradas}</td>
       <td class="num">${m.feitos}</td><td class="num${m.falhas?' ruim':''}">${m.falhas}</td>
       <td class="num">${cb?Math.round(m.feitos/cb*100)+'%':'—'}</td>
-      <td class="num">${_n(m.km,1)}</td></tr>`;}).join('')}</tbody>
+      <td class="num">${m.tent?Math.round(m.primeira/m.tent*100)+'%':'—'}</td>
+      <td class="num">${_n(m.km)}</td></tr>`;}).join('')}</tbody>
   </table></div></div>`;
+
+  const efic=`<details class="rel-dobra" id="rel-efic"${_relEficAberto?' open':''}><summary onclick="relEficClique(this)">Eficiência da operação <small>planejado × realizado, ocupação, custo por veículo e peso cubado</small></summary>
+    ${_relBlocoRealizado(d)+_relBlocoOcupacao(d)+_relBlocoCusto(d)+_relBlocoCubado(d)}</details>`;
 
   const notas=`<div class="rel-nota">
     <b>Como ler estes números.</b><br>
@@ -2853,13 +3007,23 @@ function renderRelatorios(){
     · <b>Tempo real</b> compara o tempo entre duas baixas seguidas com o previsto, sem os 15 min de atendimento: 1,3× quer dizer 30% mais demorado. <b>Fora da ordem</b> conta as paradas feitas numa sequência diferente da planejada.<br>
     · <b>Medida</b> diz como aquele km foi obtido: "pelas ruas" segue o mapa das ruas; "estimado" é a distância em linha reta, usada quando a medição pelas ruas não fica pronta na hora ou quando um cálculo junta mais de ${LIMITE_RUAS} pedidos. "Medir pelas ruas" refaz a conta na mesma ordem e corrige o km, os horários e o custo.<br>
     · <b>Sucesso</b> considera só as paradas que receberam baixa pelo link do motorista. "Sem baixa" são as paradas em que ninguém marcou nada.<br>
+    · <b>Feitos na 1ª tentativa</b>: dos pedidos que passaram por uma rota do período, os que foram entregues ou coletados sem nenhuma tentativa sem sucesso antes.<br>
+    · <b>Canhotos com foto</b>: das entregas feitas, as que o motorista marcou com a foto. Baixas antigas, de antes de o sistema guardar essa informação, ficam fora da conta.<br>
+    · Os cartões comparam com o período anterior do mesmo tamanho (em "Este mês" e "Mês passado", com o mês anterior). <b>≈</b> marca o que é estimado: o custo vem dos custos dos veículos; o km com ≈ é em linha reta.<br>
     · Cada pedido guarda a <b>última</b> ocorrência. Se a mesma nota falhou mais de uma vez, ela conta uma vez aqui.<br>
     · Rotas apagadas ficam de fora; devolvidas aparecem marcadas.
     ${modoDemo?'<br>· <b>Atenção: estes são pedidos de exemplo</b>, não a sua operação.':''}
   </div>`;
 
-  alvo.innerHTML=cab+kpis+alertaReta+_relBlocoRealizado(d)+_relBlocoOcupacao(d)+blocoMotivos+_relBlocoReentrega(d)+tabRotas+_relBlocoCusto(d)+_relBlocoCubado(d)+tabMot+notas;
+  alvo.innerHTML=cab+_relBlocoAcao(d)+kpis+volume+alertaReta+blocoMotivos+_relBlocoReentrega(d)+_relBlocoClientes(d)+tabMot+tabRotas+efic+notas;
 }
+// o clique (ou Enter/Espaço) no título vem antes de abrir ou fechar: guarda a escolha para o próximo período
+function relEficClique(sm){ _relEficAberto=!sm.parentNode.open; }
+window.relEficClique=relEficClique;
+// Na impressão, o bloco recolhido sai aberto
+let _relEficAntes=false;
+window.addEventListener('beforeprint',()=>{ const x=$id('rel-efic'); if(!x) return; _relEficAntes=x.open; x.open=true; });
+window.addEventListener('afterprint',()=>{ const x=$id('rel-efic'); if(x) x.open=_relEficAntes; });
 
 function _relCSV(){
   const d=_relDadosAtuais||_relCalcular();
@@ -2879,8 +3043,16 @@ function _relCSV(){
     d.tot.paradas-d.tot.feitos-d.tot.falhas,num(d.tot.km.toFixed(1)),Math.round(d.tot.min),Math.round(d.tot.peso),'',
     d.real.rotasPainel?km1(d.real.kmPainel):'',d.real.rotasGps?km1(d.real.kmGps):'','',rz2(d.real.rz),d.real.feitas>=2?d.real.fora:'',d.custo.rotas?num(d.custo.total.toFixed(2)):'']);
   lin.push([]);
-  lin.push(['Não realizados por motivo','Quantidade']);
-  Object.entries(d.motivos).sort((a,b)=>b[1]-a[1]).forEach(([m,q])=>lin.push([m,q]));
+  const tx=t=>{ const b=t.feitos+t.falhas; return b?Math.round(t.feitos/b*100)+'%':''; };
+  lin.push(['Resumo','Feitas','Não feitas','Sucesso']);
+  lin.push(['Entregas',d.tipo.entrega.feitos,d.tipo.entrega.falhas,tx(d.tipo.entrega)]);
+  lin.push(['Coletas',d.tipo.coleta.feitos,d.tipo.coleta.falhas,tx(d.tipo.coleta)]);
+  lin.push(['Feitos na 1ª tentativa',d.prim.primeira,d.prim.tent,d.prim.tent?Math.round(d.prim.primeira/d.prim.tent*100)+'%':'']);
+  if(d.foto.com+d.foto.sem) lin.push(['Entregas com foto do canhoto',d.foto.com,d.foto.com+d.foto.sem,Math.round(d.foto.com/(d.foto.com+d.foto.sem)*100)+'%']);
+  lin.push([]);
+  const RESP={dest:'cliente (destinatário ou embarcador)',transp:'transportadora',outro:''};
+  lin.push(['Não realizados por motivo','Quantidade','Responsável']);
+  Object.entries(d.motivos).sort((a,b)=>b[1]-a[1]).forEach(([m,q])=>lin.push([m,q,RESP[d.motResp[m]]||'']));
   lin.push([]);
   if(d.custo.veiculos.length){
     lin.push(['Custo por veículo','Placa','Vínculo','Viagens','Km planejado','Km realizado (painel ou GPS)','Viagens com km realizado','Custo estimado (R$)']);
@@ -2888,13 +3060,13 @@ function _relCSV(){
       x.comReal?num(x.kmReal.toFixed(1)):'',x.comReal,x.comCusto?num(x.custo.toFixed(2)):'']));
     lin.push([]);
   }
-  if(d.custo.clientes.length){
-    lin.push(['Custo por cliente (rateio pelo peso taxado)','Paradas','Custo estimado (R$)']);
-    d.custo.clientes.forEach(c=>lin.push([c.nome,c.paradas,num(c.custo.toFixed(2))]));
+  if(d.clientes.length){
+    lin.push(['Cliente','Paradas','Feitas','Não feitas','Feitos na 1ª tentativa','Pedidos que passaram por rota','Peso (kg)','Peso taxado (kg)','Custo estimado (R$, rateio pelo peso taxado)']);
+    d.clientes.forEach(c=>lin.push([c.nome,c.paradas,c.feitos,c.falhas,c.primeira,c.tent,Math.round(c.peso),Math.round(c.pesoTax),c.comCusto?num(c.custo.toFixed(2)):'']));
     lin.push([]);
   }
-  lin.push(['Motorista','Rotas','Paradas','Feitas','Não feitas','Km planejado']);
-  d.motoristas.forEach(m=>lin.push([m.nome,m.rotas,m.paradas,m.feitos,m.falhas,num(m.km.toFixed(1))]));
+  lin.push(['Motorista','Rotas','Paradas','Feitas','Não feitas','Feitos na 1ª tentativa','Pedidos que passaram por rota','Km planejado']);
+  d.motoristas.forEach(m=>lin.push([m.nome,m.rotas,m.paradas,m.feitos,m.falhas,m.primeira,m.tent,num(m.km.toFixed(1))]));
 
   const csv=lin.map(l=>l.map(c=>{
     const t=String(c==null?'':c);
@@ -7373,8 +7545,12 @@ function _aplicarBaixas(rota, baixas){
     if(!reg||reg.rota_atual!==rota.id) return;
     if(b.status==='feito'){
       const novo=_tipoDe(p)==='coleta'?'coletado':'entregue';
-      if(reg.status!==novo){ upd[TP('pedidos_rota/'+id+'/status')]=novo; upd[TP('pedidos_rota/'+id+'/baixa')]={hora:b.hora||Date.now(),rota:rota.id,recebedor:b.recebedor||''};
+      if(reg.status!==novo){ upd[TP('pedidos_rota/'+id+'/status')]=novo; upd[TP('pedidos_rota/'+id+'/baixa')]={hora:b.hora||Date.now(),rota:rota.id,recebedor:b.recebedor||'',foto:!!b.temFoto};
         upd[TP('pedidos_rota/'+id+'/reentrega')]=null; }
+      else if(b.temFoto){   // a foto chegou depois da baixa: o relatório de canhotos passa a contar
+        const cb=pedidosCrus&&pedidosCrus[id]&&pedidosCrus[id].baixa;
+        if(cb&&cb.rota===rota.id&&cb.foto!==true) upd[TP('pedidos_rota/'+id+'/baixa/foto')]=true;
+      }
     } else if(b.status==='nao_feito' && reg.status!=='pendente'){
       const cru=pedidosCrus&&pedidosCrus[id]||{}, t=(+cru.tentativas||0)+1;
       const rg=_regraReent(b.motivo,t,cru.reentrega&&cru.reentrega.liberado);

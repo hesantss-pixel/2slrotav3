@@ -159,9 +159,11 @@ const seedCliente = (arg) => {
   ok(rel.includes('Planejado × realizado') && rel.includes('Km do painel: 42,5 km') && rel.includes('O planejado para essas mesmas rotas era 40,0 km') && rel.includes('+6%'),
     'relatório compara o km do painel com o planejado das mesmas rotas');
   ok(rel.includes('Km pelo GPS: 41,2 km') && rel.includes('Tempo entre as paradas: 2,3× o planejado') && rel.includes('1 parada feita fora da ordem planejada'), 'relatório traz GPS, tempo e ordem');
-  const linha = await p.evaluate(() => [...document.querySelectorAll('#rel-corpo table.rel-tab')[0].querySelectorAll('tbody tr td')].map((t) => t.textContent.trim()));
+  // 02/12/2026: a tabela "Rotas do período" mostra essas colunas em "Mais colunas"; km inteiro
+  const linha = await p.evaluate(() => { const s = [...document.querySelectorAll('#rel-corpo .rel-sec')].find((x) => /^Rotas do período/.test(x.querySelector('h3')?.textContent || ''));
+    return [...s.querySelectorAll('tbody tr td')].map((t) => t.textContent.trim()); });
   // as últimas colunas são Ocupação e Custo (26/11/2026)
-  ok(linha.slice(-6, -2).join('|') === '42,5|41,2|2,3×|1', 'tabela de rotas com km painel, km GPS, tempo real e fora da ordem: ' + linha.slice(-6, -2).join('|'));
+  ok(linha.slice(-6, -2).join('|') === '43|41|2,3×|1', 'tabela de rotas com km painel, km GPS, tempo real e fora da ordem: ' + linha.slice(-6, -2).join('|'));
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#rel-csv')]);
   const csv = fs.readFileSync(await dl.path(), 'utf8');
   const cab = csv.split('\r\n').find((l) => l.startsWith('Data;'));

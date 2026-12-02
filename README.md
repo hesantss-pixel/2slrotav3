@@ -964,6 +964,71 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
+## Relatórios reorganizados (02/12/2026)
+
+Mudanças feitas a partir da pesquisa de relatórios de 02/12/2026. A tela agora começa pelo que precisa
+de ação e pelas taxas, não por totais.
+
+**Ordem da tela:**
+1. **Precisa de atenção.** Só aparece quando há algo para resolver, e cada item tem "Ver quais":
+   - paradas sem baixa em rotas de dias anteriores (as rotas de hoje ainda estão na rua);
+   - entregas feitas sem foto do canhoto;
+   - pedidos que esperam há mais de 1 dia a correção do endereço ou a instrução do embarcador.
+2. **Cartões com taxa e comparação com o período anterior.** O período anterior tem o mesmo tamanho;
+   em "Este mês" e "Mês passado", é o mês anterior.
+   - **Sucesso nas entregas** e **sucesso nas coletas**, agora separados. O de coletas só aparece se
+     houver coletas.
+   - **Feitos na 1ª tentativa:** dos pedidos que passaram por uma rota do período, os feitos sem
+     tentativa sem sucesso antes.
+   - **Canhotos com foto:** das entregas feitas, as que têm foto. O cartão só aparece quando há dado.
+   - **Custo por parada feita (≈).**
+3. **Linha de volume:** rotas, paradas, feitas, não feitas, kg, km e custo estimado. Antes esses números
+   eram cartões.
+4. **Por que não foi feito:** cada motivo traz o responsável ("cliente" ou "transportadora"), pela mesma
+   regra da reentrega. Quando há coletas, separa entregas e coletas.
+5. **Reentregas:** igual a antes.
+6. **Por cliente:**
+   - Colunas: paradas, feitas, não feitas, sucesso, 1ª tentativa, peso, custo ≈ e custo por kg
+     taxado.
+   - Cliente é o destinatário; na coleta, o remetente.
+   - Mostra os 15 clientes com mais paradas; a planilha traz todos.
+   - Substitui a tabela "custo por cliente" que ficava dentro do custo.
+7. **Por motorista:** ganhou a coluna 1ª tentativa.
+8. **Rotas do período:**
+   - Mostra 10 colunas.
+   - Medida, km do painel, km do GPS, tempo real e fora da ordem aparecem em **"Mais colunas"**, na
+     impressão e na planilha.
+   - O km é inteiro, com ≈ quando foi estimado em linha reta.
+9. **Eficiência da operação (recolhível):**
+   - Junta planejado × realizado, ocupação, custo por veículo e peso cubado.
+   - Começa fechada e lembra a escolha ao trocar de período.
+   - Na impressão sai aberta.
+
+**Barra:** "Custos dos veículos" e "Códigos do SSW" ficam em "Ajustes", porque são configuração.
+"Baixas para o SSW" continua nas ações.
+
+**Foto do canhoto na baixa do pedido:** ao aplicar a baixa do motorista, o pedido guarda `baixa.foto`
+(true ou false). Se a foto chega depois, só esse campo muda. A regra do Firebase de `pedidos_rota` já
+aceita o campo, então não há regra nova para publicar.
+- Baixa antiga, sem o campo, só entra na conta enquanto o link do motorista ainda tiver a baixa
+  (7 dias); depois disso fica fora.
+
+**Planilha:** ganhou o resumo por tipo (entregas, coletas, 1ª tentativa e canhotos), os motivos com o
+responsável e a parte por cliente completa (com peso taxado e custo do rateio). Por motorista ganhou a
+1ª tentativa.
+
+**Ainda não entrou, porque depende de dado novo:**
+- prazo prometido por pedido (no prazo, OTD e OTIF);
+- chegada e saída por parada (tempo no cliente);
+- entrega parcial ou com avaria (o "in full");
+- relatório para o embarcador. Precisa do remetente em cada pedido: o XML da NF-e traz, mas a
+  planilha não;
+- envio agendado por e-mail;
+- controle de quais baixas já foram enviadas ao SSW.
+
+Testes: `tests/tela/t_relatorios_acao.js` (novo); `t_relatorios`, `t_custo` e `t_km_realizado` foram
+ajustados ao novo layout.
+
 ## Peso por pedido: só os leves ou só os pesados (02/12/2026)
 
 Na mesma tela, logo abaixo dos volumes, **"Peso por pedido"**: a viagem leva só os pedidos de uma faixa

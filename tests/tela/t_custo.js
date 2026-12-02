@@ -67,11 +67,15 @@ const sem = (t) => t.replace(/\s/g, ' ');
   const cOld = Math.round((10 * (7.30 / 4.5) + 1 * rh) * 100) / 100;   // Toco, 10 km, 1 h, sem diária
   const rel = sem(await p.textContent('#rel-corpo'));
   ok(rel.includes(brl(c2 + cOld)), `relatório: custo total ${brl(c2 + cOld)} (rota antiga calculada pelo nome do veículo: ${brl(cOld)})`);
-  ok(rel.includes('Custo das rotas') && rel.includes('Loja B') && rel.includes(brl(Math.round(c2 * 300 / 400 * 100) / 100)), 'custo por cliente pelo peso taxado (Loja B, 300 de 400 kg)');
+  // 02/12/2026: o custo de cada cliente fica em "Por cliente", sem centavos
+  const lojaB = await p.evaluate(() => { const s = [...document.querySelectorAll('#rel-corpo .rel-sec')].find((x) => x.querySelector('h3')?.textContent === 'Por cliente');
+    const tr = s && [...s.querySelectorAll('tbody tr')].find((l) => l.firstElementChild.textContent.trim() === 'Loja B'); return tr ? [...tr.children].map((t) => t.textContent.trim()) : null; });
+  const brl0 = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  ok(rel.includes('Custo das rotas') && lojaB && lojaB[7] === brl0(c2 * 300 / 400), 'custo por cliente pelo peso taxado (Loja B, 300 de 400 kg): ' + JSON.stringify(lojaB));
   ok(/Pneus, manutenção ou diária ainda sem valor/.test(rel), 'avisa que ainda falta custo em algum veículo');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#rel-csv')]);
   const csv = fs.readFileSync(await dl.path(), 'utf8');
-  ok(/;Custo estimado \(R\$\)/.test(csv) && /Custo por cliente \(rateio pelo peso taxado\)/.test(csv) && csv.includes(String(c2).replace('.', ',')), 'planilha do relatório com o custo por rota e por cliente');
+  ok(/;Custo estimado \(R\$\)/.test(csv) && /Custo estimado \(R\$, rateio pelo peso taxado\)/.test(csv) && csv.includes(String(c2).replace('.', ',')), 'planilha do relatório com o custo por rota e por cliente');
 
   // celular
   await p.setViewportSize({ width: 375, height: 760 });

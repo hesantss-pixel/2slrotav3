@@ -56,12 +56,12 @@ const seed = () => { window.__FAKE = { user:{uid:'u',email:'a@b.c',getIdToken:as
     return { kpis: k, nLinhas: linhas.length, texto: document.getElementById('rel-corpo').textContent };
   });
   const kv = n => (v.kpis.find(x => x.lbl.includes(n)) || {}).val;
-  ok(kv('ROTAS') === '2', '30 dias traz 2 rotas e deixa a de 75 dias fora (achei ' + kv('ROTAS') + ')');
-  ok(kv('PARADAS PLANEJADAS') === '6', 'soma as paradas planejadas: 4+2=6 (achei ' + kv('PARADAS PLANEJADAS') + ')');
-  ok(kv('ENTREGUES / COLETADOS') === '4', 'conta as baixas das 2 rotas: 2+2=4 (achei ' + kv('ENTREGUES / COLETADOS') + ')');
-  ok(kv('NÃO REALIZADOS') === '1', 'conta só a ocorrência dentro do período (achei ' + kv('NÃO REALIZADOS') + ')');
-  ok(kv('SUCESSO NAS BAIXAS') === '80%', '4 de 5 baixas = 80% (achei ' + kv('SUCESSO NAS BAIXAS') + ')');
-  ok(kv('KM PLANEJADO') === '60,7', 'soma o km: 42,5+18,2 (achei ' + kv('KM PLANEJADO') + ')');
+  const vol = (v.texto.match(/\d+ rotas? · [^·]+· [^·]+· [^·]+· [^·]+· [^·]+km planejados/) || [''])[0];
+  ok(/^2 rotas · 6 paradas planejadas · 4 feitas · 1 não feita · 4\.100 kg · 61 km planejados$/.test(vol),
+     '30 dias: 2 rotas (a de 75 dias fica fora), 6 paradas, 4 baixas, 1 ocorrência, 61 km: ' + vol);
+  ok(kv('SUCESSO NAS ENTREGAS') === '80%', '4 de 5 baixas = 80% (achei ' + kv('SUCESSO NAS ENTREGAS') + ')');
+  ok(kv('FEITOS NA 1ª TENTATIVA') === '80%', '4 de 5 pedidos feitos de primeira (achei ' + kv('FEITOS NA 1ª TENTATIVA') + ')');
+  ok(!v.kpis.some(x => /COLETAS|CANHOTOS/.test(x.lbl)), 'sem coleta e sem foto registrada: esses cartões não aparecem');
   ok(/cliente ausente/.test(v.texto), 'mostra o motivo do não realizado');
   ok(!/endereço não encontrado/.test(v.texto), 'não traz motivo de rota fora do período');
   ok(/odômetro/.test(v.texto), 'avisa que o km é o planejado, não o do odômetro');
@@ -69,9 +69,8 @@ const seed = () => { window.__FAKE = { user:{uid:'u',email:'a@b.c',getIdToken:as
   // período: hoje
   await p2.evaluate(() => { document.querySelector('#rel-periodo button[data-p="0"]').click(); });
   await p2.waitForTimeout(400);
-  const hojeK = await p2.evaluate(() => [...document.querySelectorAll('#rel-corpo .kpi')]
-    .map(e => e.querySelector('.kpi-lbl').textContent.trim() + '=' + e.querySelector('.kpi-val').textContent.trim()));
-  ok(hojeK.some(x => x === 'ROTAS=1'), 'filtro "Hoje" deixa só a rota de hoje: ' + JSON.stringify(hojeK[0]));
+  const hojeK = await p2.evaluate(() => document.querySelector('#rel-corpo .rel-volume').textContent);
+  ok(/^1 rota · 4 paradas planejadas/.test(hojeK), 'filtro "Hoje" deixa só a rota de hoje: ' + hojeK);
 
   // período sem rota nenhuma
   await p2.evaluate(() => { document.querySelector('#rel-periodo button[data-p="mes-1"]').click(); });
@@ -82,9 +81,8 @@ const seed = () => { window.__FAKE = { user:{uid:'u',email:'a@b.c',getIdToken:as
   if (!cincoNoMesPassado) {
     ok(/Nenhuma rota confirmada/.test(vazio), 'período sem rota mostra aviso em vez de tabela vazia');
   } else {
-    const mesK = await p2.evaluate(() => [...document.querySelectorAll('#rel-corpo .kpi')]
-      .map(e => e.querySelector('.kpi-lbl').textContent.trim() + '=' + e.querySelector('.kpi-val').textContent.trim()));
-    ok(mesK.some(x => x === 'ROTAS=1'), 'mês passado traz só a rota de 5 dias atrás: ' + JSON.stringify(mesK[0]));
+    const mesK = await p2.evaluate(() => document.querySelector('#rel-corpo .rel-volume').textContent);
+    ok(/^1 rota · 2 paradas planejadas/.test(mesK), 'mês passado traz só a rota de 5 dias atrás: ' + mesK);
   }
 
   // planilha
