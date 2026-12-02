@@ -204,6 +204,7 @@ button{font-family:inherit;}
 .nf-mini-code{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text);}
 .nf-mini-end{font-size:10.5px;color:var(--text2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .nf-mini-meta{font-size:9.5px;color:var(--text3);margin-top:2px;font-family:var(--mono);}
+.nf-mini-meta .m3-sem{color:#9a5b00;font-weight:700;}
 
 /* ── ROTEIRIZAÇÃO page ────────────────────────────────────────────────── */
 .veh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;}
@@ -3458,7 +3459,7 @@ function renderPedidosPage(){
         <div class="rc-card-n">${os.length}</div><div class="rc-card-chev">›</div>
       </div>
       <div class="rc-card-body"><div class="nf-mini-grid">${os.map((o,j)=>
-        `<button type="button" class="nf-mini${j>=10?' extra':''}" onclick="abrirPedido(${esc(JSON.stringify(o.id))})" aria-label="Editar pedido NF ${esc(o.nf)}"><div class="nf-mini-code">NF ${esc(o.nf)}${_tag(o)}${_chipAgenda(o)}</div>${o.dest&&o.dest!==o.cidade?`<div class="nf-mini-end">${esc(o.dest)}</div>`:''}<div class="nf-mini-meta">${(+o.peso||0).toLocaleString('pt-BR')} kg · ${o.itens} vol.${o.urgente?' · urgente':''}</div>${_aprox(o)?'<span class="aprox">confirmar ponto</span>':''}</button>`
+        `<button type="button" class="nf-mini${j>=10?' extra':''}" onclick="abrirPedido(${esc(JSON.stringify(o.id))})" aria-label="Editar pedido NF ${esc(o.nf)}"><div class="nf-mini-code">NF ${esc(o.nf)}${_tag(o)}${_chipAgenda(o)}</div>${o.dest&&o.dest!==o.cidade?`<div class="nf-mini-end">${esc(o.dest)}</div>`:''}<div class="nf-mini-meta">${(+o.peso||0).toLocaleString('pt-BR')} kg · ${o.itens} vol. · ${(c=>c.sem?'<span class="m3-sem">sem m³</span>':c.dens?`<span class="m3-sem" title="Medida não combina com o peso: confira">${c.curto} ⚠</span>`:c.est?`<span title="Estimado pelo peso">${c.curto}</span>`:c.curto)(_cubPedido(o))}${o.urgente?' · urgente':''}</div>${_aprox(o)?'<span class="aprox">confirmar ponto</span>':''}</button>`
       ).join('')}</div>${os.length>10?`<button type="button" class="rc-mais" onclick="verTodosRc(${i})">${todos.has(r.nome)?'Mostrar menos':`Mostrar todos (${os.length})`}</button>`:''}</div>
     </div>`;
   }).join('') : `<div class="empty-mini">${vazio}</div>`;
@@ -5813,8 +5814,8 @@ function _m3Info(o,cfg){
 // de 3.000 (mais denso que aço empilhado). Não muda nada sozinho: a tela pede para conferir.
 function _densidadeEstranha(peso,m3){
   if(!(+m3>0)||!(+peso>0)) return 0;
-  const d=+peso/+m3;
-  return d<10||d>3000?Math.round(d):0;
+  const d=+peso/+m3;   // m³ digitado errado (60 em vez de 0,06) dá menos de 1 kg por m³: não pode arredondar para zero
+  return d<10?Math.max(0.1,Math.round(d*10)/10):d>3000?Math.round(d):0;
 }
 // Rótulo curto da origem do m³, para a lista de paradas e o plano de carga
 const _ORIGEM_CURTA={exemplo:'exemplo', medidas:'medidas da nota', nota:'nota', planilha:'planilha', produtos:'produtos', digitado:'digitado',
@@ -5823,6 +5824,15 @@ function _origemM3(p){
   if(!(+p.m3>0)) return 'sem medida';
   const o=_ORIGEM_CURTA[p.m3Fonte]||'';
   return _densidadeEstranha(p.peso,p.m3)?(o?o+', confira':'confira'):o;
+}
+// m³ do pedido em texto curto, para a lista de pedidos e a ficha do mapa (02/12/2026).
+// "~" = estimado pelo peso (só serve para a rota não passar do baú). Peso cubado = m³ × fator do frete.
+function _cubPedido(o){
+  const mi=_m3Info(o), kg=+_dadosPed(o).peso||+o.peso||0;
+  if(!(mi.m3>0)) return {sem:true, curto:'sem m³'};
+  const est=mi.fonte==='estimado'||mi.fonte==='parcial', cub=Math.round(mi.m3*FATOR_CUB*10)/10;
+  return {est, m3:mi.m3, fonte:mi.fonte, cub, cubMaior:!est&&cub>kg+0.05, dens:est?0:_densidadeEstranha(kg,mi.m3),
+    curto:`${est?'~':''}${_fmtM3(mi.m3)} m³`};
 }
 // Maior lado de um volume do pedido (cm), para avisar o que pode não caber no baú
 function _maiorLadoCm(o){
@@ -7793,8 +7803,12 @@ function _itemParada(p,num,ctx){
   const col=_tipoDe(p)==='coleta', o=_acharPedido(p.id);
   const cid=p.cidade&&p.cidade!=='Sem cidade'?p.cidade:'';
   const end=[p.endereco, p.bairro, [cid,p.uf].filter(Boolean).join('/')].filter(Boolean).join(', ');
+  const cb=_cubPedido(p);
   const meta=[+p.peso>0?`${(+p.peso).toLocaleString('pt-BR')} kg`:'', _plural(+p.itens||1,'volume','volumes'),
+    cb.sem?'sem m³':`${cb.curto} (${cb.est?'estimado pelo peso':_ORIGEM_CURTA[cb.fonte]||'informado'})`,
     p.cep?'CEP '+_fmtCep(p.cep):'', Number.isFinite(+p.chegada_min)&&p.chegada_min!=null?'chega ~'+_hhmm(p.chegada_min):''].filter(Boolean).join(' · ');
+  const cubL=cb.cubMaior?`Peso cubado ${cb.cub.toLocaleString('pt-BR')} kg: o frete-peso costuma ir pelo cubado (fator ${FATOR_CUB} kg/m³).`:'';
+  const densL=cb.dens?`⚠ Medida não combina com o peso (${cb.dens.toLocaleString('pt-BR')} kg por m³): confira o m³.`:'';
   let baixa='', foto='';
   if(ctx&&ctx.rid){
     const b=(baixasPorRota[ctx.rid]||{})[ctx.i];
@@ -7809,6 +7823,7 @@ function _itemParada(p,num,ctx){
     ${p.dest&&p.dest!==p.cidade?`<div class="par-l"><b>${esc(p.dest)}</b></div>`:''}
     ${end?`<div class="par-l">${esc(end)}</div>`:''}
     ${meta?`<div class="par-l">${esc(meta)}</div>`:''}
+    ${cubL?`<div class="par-l">${esc(cubL)}</div>`:''}${densL?`<div class="par-l" style="color:#9a5b00">${esc(densL)}</div>`:''}
     ${baixa}
     ${foto||abrir?`<div class="par-acoes">${foto}${abrir}</div>`:''}
   </div>`;

@@ -964,6 +964,24 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
+## m³ na lista de pedidos e na ficha (02/12/2026)
+
+A pesquisa de cubagem de 02/12 mostrou que o m³ existia no sistema, mas não aparecia onde se decide.
+
+**Lista de Pedidos.** Cada nota mostra "kg · vol. · m³":
+- "~" na frente quando o m³ foi estimado pelo peso;
+- **sem m³** em laranja quando a nota não tem medida;
+- ⚠ quando a medida não combina com o peso.
+
+**Ficha do pedido** (aberta pelo mapa, pelas rotas e pelo "Ver quais"):
+- o m³ e de onde veio (planilha, nota, CT-e, digitado, produtos, estimado);
+- o **peso cubado**, quando passa do peso real, com o fator do frete;
+- o aviso de medida estranha, com quantos kg por m³ ela dá.
+
+**Correção no aviso de medida estranha.** Abaixo de 1 kg por m³, a conta arredondava para zero e o aviso sumia. Era o caso típico de alguém digitar 60 m³ no lugar de 0,06. Agora o aviso mostra uma casa decimal.
+
+Teste: `tests/tela/t_cubagem_lista.js`.
+
 ## Relatórios reorganizados (02/12/2026)
 
 Mudanças feitas a partir da pesquisa de relatórios de 02/12/2026. A tela agora começa pelo que precisa

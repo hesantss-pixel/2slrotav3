@@ -105,7 +105,7 @@ const caminhos = (p, mapa, attr, val) => p.evaluate(([m, a, v]) => {
   await m1.click(); await p.waitForTimeout(250);
   corpo = sem(await p.textContent('#par-corpo'));
   ok(await aberto(p, 'modal-parada') && sem(await p.textContent('#par-tit')) === 'Parada 1' && /VUC · TST4D44 · Motorista Teste/.test(corpo), 'Rotas: a parada 1 abre a janela com veículo e motorista');
-  ok(/Entrega · NF 9101/.test(corpo) && /✓ Entregue às \d\d:\d\d · recebido por Maria Souza/.test(corpo) && /Rua Teste, 01, Centro, Guarulhos\/SP/.test(corpo) && /80 kg · 2 volumes · CEP 07010-000 · chega ~10:00/.test(corpo),
+  ok(/Entrega · NF 9101/.test(corpo) && /✓ Entregue às \d\d:\d\d · recebido por Maria Souza/.test(corpo) && /Rua Teste, 01, Centro, Guarulhos\/SP/.test(corpo) && /80 kg · 2 volumes · sem m³ · CEP 07010-000 · chega ~10:00/.test(corpo),
     'Rotas: mostra a nota, o endereço, peso, volumes, CEP, horário e a baixa: ' + corpo.slice(0, 200));
   ok((await p.$$('#par-corpo button:has-text("Ver foto")')).length === 1 && (await p.$$('#par-corpo button:has-text("Abrir pedido completo")')).length === 0,
     'Rotas: pedido já entregue tem "Ver foto" e não tem "Abrir pedido" (saiu da lista de pedidos)');
