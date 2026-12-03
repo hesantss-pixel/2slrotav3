@@ -1305,7 +1305,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
         </div>
         <label class="field-lbl" for="cap-maxped-d" id="cap-maxped-lbl">Máximo de paradas nesta viagem</label>
         <div><input type="number" class="field-inp" id="cap-maxped-d" value="" min="1" max="500" placeholder="Sem limite" inputmode="numeric" aria-describedby="cap-maxped-nota"></div>
-        <div style="font-size:11px;color:var(--text3);margin-top:6px" id="cap-maxped-nota">Vazio: sem limite. A viagem fecha quando o veículo enche (peso ou m³). Com um número, o sistema monta a melhor rota com até essa quantidade de paradas.</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:6px" id="cap-maxped-nota">Vazio: sem limite. A viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 10 horas. Com um número, o sistema monta a melhor rota com até essa quantidade de paradas.</div>
         <button class="btn-modal-primary" onclick="irConfirmD()">Continuar →</button>
         <button class="btn-modal-sec" onclick="voltarVeiculosD()">← Escolher outro veículo</button>
       </div>
@@ -5635,7 +5635,7 @@ const VEICULOS=[
   {id:'bitruck',nome:'Bitruck',tag:'até 16t',desc:'Truck 3 eixos — cargas pesadas',presets:[10000,12000,16000],cor:'#3b7fd0',img:'assets/veic/bitruck.svg'},
   {id:'carreta',nome:'Carreta',tag:'até 33t',desc:'Articulada — grandes volumes',presets:[20000,27000,32000],cor:'#7c5cc4',img:'assets/veic/carreta.svg'},
 ];
-// Sem limite de paradas: o motor recebe um número que nunca é alcançado (a capacidade fecha antes)
+// Sem limite de paradas: o motor recebe um número que nunca é alcançado (a capacidade ou a jornada de 10 h fecham antes)
 const SEM_LIMITE_PARADAS=500;
 const _limiteParadasTxt=(n,porVeic)=>n>=SEM_LIMITE_PARADAS?'sem limite':`até ${n}${porVeic?' por veículo':''}`;
 let vehSel=null, capKgD=0, maxPedD=SEM_LIMITE_PARADAS, rotaGeradaD=[], fonteDistanciaD='—';
@@ -6049,8 +6049,8 @@ function _modoCapD(frota){
   $id('cap-vol-wrap').hidden=!!frota;   // limite de volumes: por enquanto só com um veículo
   $id('cap-peso-wrap').hidden=!!frota;  // faixa de peso por pedido: idem
   $id('cap-maxped-lbl').textContent=frota?'Máximo de paradas por veículo':'Máximo de paradas nesta viagem';
-  $id('cap-maxped-nota').textContent=frota?'Vazio: sem limite. Com um número, vale para cada veículo. Cada viagem fecha quando o veículo enche (peso ou m³), e o sistema pode usar menos veículos se for mais eficiente.'
-    :'Vazio: sem limite. A viagem fecha quando o veículo enche (peso ou m³). Com um número, o sistema monta a melhor rota com até essa quantidade de paradas.';
+  $id('cap-maxped-nota').textContent=frota?'Vazio: sem limite. Com um número, vale para cada veículo. Cada viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 10 horas, e o sistema pode usar menos veículos se for mais eficiente.'
+    :'Vazio: sem limite. A viagem fecha quando o veículo enche (peso ou m³) ou quando acaba a jornada de 10 horas. Com um número, o sistema monta a melhor rota com até essa quantidade de paradas.';
 }
 function _capTipo(v){ return v.presets[v.presets.length-1]; }
 function selFrotaD(){
@@ -6352,7 +6352,7 @@ function irConfirmD(){
   const pMax=frotaModoD?0:_lerKg('cap-kgmax-d'), pMin=frotaModoD?0:_lerKg('cap-kgmin-d');
   if(Number.isNaN(pMax)||Number.isNaN(pMin)){ alert('Peso por pedido: escreva o peso em kg, como 300 ou 1.500. Deixe vazio para não limitar.'); return; }
   if(pMax&&pMin&&pMin>pMax){ alert(`Peso por pedido: o mínimo (${_kg(pMin)}) passa do máximo (${_kg(pMax)}). Confira os dois números.`); return; }
-  // Sem número = sem limite de paradas (28/11/2026); sem limite de jornada desde 02/12/2026: a capacidade fecha a viagem
+  // Sem número = sem limite de paradas (28/11/2026); jornada de 10 h desde 02/12/2026: a capacidade ou o fim do dia fecham a viagem
   const mpTxt=String(document.getElementById('cap-maxped-d').value||'').trim(), mpN=parseInt(mpTxt);
   if(mpTxt&&!(mpN>=1)){ alert('Máximo de paradas: escreva um número, como 20, ou deixe vazio para não limitar.'); return; }
   const maxPed=mpTxt?Math.min(SEM_LIMITE_PARADAS,mpN):SEM_LIMITE_PARADAS;
@@ -7075,7 +7075,7 @@ window.manVoltar=manVoltar;
 // sem servidor, fica a estimativa em linha reta, com aviso.
 let ajusteD=false, rotaSelD=0, rotaOrigD=null, _focoD=null, _addBuscaD='';
 const _avTimer={}, _avSeq={}, _avPend={};
-// Os mesmos números do motor de rotas. Desde 02/12/2026 o servidor não limita a jornada; o que saiu foi mostrar "a rota vai levar X horas"
+// Os mesmos números do motor de rotas. O servidor limita a viagem a 10 h (02/12/2026); o que saiu foi mostrar "a rota vai levar X horas"
 // na tela, que confundia: a espera de um pedido com hora marcada entrava como viagem.
 const SERVICO_MIN=15, VEL_RETA_KMH=40;
 function _paradasD(r){ if(!r.pedidos) r.pedidos=r.paradas||[]; return r.pedidos; }
@@ -7308,8 +7308,8 @@ function _renderResultadoD(){
     : `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">${_htmlForaVeic(foraVeicD)}</div>`;
   const msgFora = !fora ? ''
     : ajustada ? `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">${_plural(fora,'pedido pendente ficou','pedidos pendentes ficaram')} fora desta viagem. ${fora===1?'Ele continua':'Eles continuam'} na lista para a próxima.</div>`
-    : frotaVarios ? `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">Os veículos levaram <b>${totalE} de ${totalE+naoAlocD.length}</b> pedidos: ${maxPedD>=SEM_LIMITE_PARADAS?'o limite foi a capacidade de cada um':`o limite foi de ${maxPedD} paradas por veículo e a capacidade de cada um`}. Os outros ${naoAlocD.length} continuam pendentes para a próxima viagem.${cortadosD.length?` Para medir o km pelas ruas, o cálculo considerou os ${LIMITE_RUAS} mais perto do CD.`:''}${foraJanelaD.length?` Atenção: ${_plural(foraJanelaD.length,'pedido tem','pedidos têm')} horário que não dá para cumprir saindo às ${_hhmm(rotaCtxD.saida)} (NF ${foraJanelaD.slice(0,8).map(esc).join(', ')}).`:''}</div>`
-    : `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">Esta viagem levou <b>${totalE} de ${totalE+naoAlocD.length}</b> pedidos: ${maxPedD>=SEM_LIMITE_PARADAS?`o limite foi a capacidade do veículo (${capKgD.toLocaleString('pt-BR')} kg${capM3D>0?' e '+_fmtM3(capM3D)+' m³':''})`:`o limite foi de ${maxPedD} paradas e ${capKgD.toLocaleString('pt-BR')} kg`}. Os outros ${naoAlocD.length} continuam pendentes para a próxima viagem (gere outra com o próximo veículo).${cortadosD.length?` Para medir o km pelas ruas, o cálculo considerou os ${LIMITE_RUAS} mais perto do CD.`:''}${foraJanelaD.length?` Atenção: ${_plural(foraJanelaD.length,'pedido tem','pedidos têm')} horário que não dá para cumprir saindo às ${_hhmm(rotaCtxD.saida)} (NF ${foraJanelaD.slice(0,8).map(esc).join(', ')}).`:''}</div>`;
+    : frotaVarios ? `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">Os veículos levaram <b>${totalE} de ${totalE+naoAlocD.length}</b> pedidos: ${maxPedD>=SEM_LIMITE_PARADAS?'o limite foi a capacidade e a jornada de 10 horas de cada um':`o limite foi de ${maxPedD} paradas por veículo e a capacidade de cada um`}. Os outros ${naoAlocD.length} continuam pendentes para a próxima viagem.${cortadosD.length?` Para medir o km pelas ruas, o cálculo considerou os ${LIMITE_RUAS} mais perto do CD.`:''}${foraJanelaD.length?` Atenção: ${_plural(foraJanelaD.length,'pedido tem','pedidos têm')} horário que não dá para cumprir saindo às ${_hhmm(rotaCtxD.saida)} (NF ${foraJanelaD.slice(0,8).map(esc).join(', ')}).`:''}</div>`
+    : `<div class="import-msg show info" style="max-width:640px;margin:0 0 16px">Esta viagem levou <b>${totalE} de ${totalE+naoAlocD.length}</b> pedidos: ${maxPedD>=SEM_LIMITE_PARADAS?`o limite foi a capacidade do veículo (${capKgD.toLocaleString('pt-BR')} kg${capM3D>0?' e '+_fmtM3(capM3D)+' m³':''}) e a jornada de 10 horas`:`o limite foi de ${maxPedD} paradas e ${capKgD.toLocaleString('pt-BR')} kg`}. Os outros ${naoAlocD.length} continuam pendentes para a próxima viagem (gere outra com o próximo veículo).${cortadosD.length?` Para medir o km pelas ruas, o cálculo considerou os ${LIMITE_RUAS} mais perto do CD.`:''}${foraJanelaD.length?` Atenção: ${_plural(foraJanelaD.length,'pedido tem','pedidos têm')} horário que não dá para cumprir saindo às ${_hhmm(rotaCtxD.saida)} (NF ${foraJanelaD.slice(0,8).map(esc).join(', ')}).`:''}</div>`;
   // custo estimado de todas as rotas (só se todas tiverem o tipo do veículo)
   const cs=rotas.map(_custoRotaD);
   const cTot=cs.length&&cs.every(Boolean)?{total:cs.reduce((a,c)=>a+c.total,0), semFixo:cs.some(c=>c.semFixo), semManut:cs.some(c=>c.semManut),

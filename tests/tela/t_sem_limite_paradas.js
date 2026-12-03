@@ -1,4 +1,4 @@
-// Máximo de paradas opcional (28/11/2026): vazio = sem limite; sem limite de jornada desde 02/12/2026: a capacidade fecha a viagem
+// Máximo de paradas opcional (28/11/2026): vazio = sem limite; jornada de 10 h desde 02/12/2026
 // fecham a viagem. Com número, vale o número. Dados inventados.
 const { chromium } = require('playwright');
 const { open, seedEmpresa } = require('./harness');
@@ -23,7 +23,7 @@ const rotas = async (c) => {
   await p.evaluate(() => window.irParaPagina('roteirizacao')); await p.waitForTimeout(300);
   await p.evaluate(() => window.selVeicD('vuc')); await p.waitForTimeout(200);
   ok((await p.inputValue('#cap-maxped-d')) === '' && (await p.getAttribute('#cap-maxped-d', 'placeholder')) === 'Sem limite'
-    && /Vazio: sem limite\. A viagem fecha quando o veículo enche \(peso ou m³\)\. Com um número/.test(await p.textContent('#cap-maxped-nota'))
+    && /Vazio: sem limite\. A viagem fecha quando o veículo enche \(peso ou m³\) ou quando acaba a jornada de 10 horas\. Com um número/.test(await p.textContent('#cap-maxped-nota'))
     && !/1 a 20/.test(await p.textContent('#cap-maxped-lbl')), 'máximo de paradas começa vazio (sem limite) e explica o que fecha a viagem');
   await p.fill('#cap-kg-d', '3000');
   await p.fill('#cap-maxped-d', '0'); await p.click('text=Continuar →'); await p.waitForTimeout(200);
@@ -33,7 +33,7 @@ const rotas = async (c) => {
   await p.click('text=Gerar Rota Agora'); await p.waitForTimeout(1500);
   ok(req && req.veiculos[0].maxPed === 500, 'o motor recebe um limite que nunca é alcançado (500): ' + (req && req.veiculos[0].maxPed));
   const res = (await p.textContent('#rot-step-results')).replace(/\s+/g, ' ');
-  ok(/levou 2 de 3 pedidos: o limite foi a capacidade do veículo \(3\.000 kg/.test(res), 'resultado explica pela capacidade, não por paradas nem jornada: ' + (res.match(/levou[^.]*\./) || [''])[0]);
+  ok(/levou 2 de 3 pedidos: o limite foi a capacidade do veículo \(3\.000 kg[^)]*\) e a jornada de 10 horas/.test(res), 'resultado explica pela capacidade e pela jornada de 10 h, não por paradas: ' + (res.match(/levou.{0,160}/) || [''])[0]);
   await p.evaluate(() => window.renderVeiculosD()); await p.waitForTimeout(200);
   await p.evaluate(() => window.selVeicD('vuc')); await p.waitForTimeout(200);
   await p.fill('#cap-kg-d', '3000'); await p.fill('#cap-maxped-d', '30'); await p.click('text=Continuar →'); await p.waitForTimeout(200);

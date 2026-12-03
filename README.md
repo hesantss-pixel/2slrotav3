@@ -964,24 +964,20 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
-## Sem limite de jornada (02/12/2026)
+## Jornada de 10 horas (02/12/2026)
 
-A rota automática não corta mais a viagem em 8 horas, por pedido do Henrique, e não há campo nem opção na tela. Quem fecha a viagem é a capacidade do veículo (peso e m³) e o limite de paradas, quando alguém preenche esse campo.
+A rota automática fecha a viagem em 10 horas: 8 h de jornada + 2 h extras, por pedido do Henrique. Não há campo nem opção na tela. Antes era 8 h; por algumas horas do mesmo dia ficou sem limite, mas aí um caminhão grande com pedidos pequenos saía com centenas de paradas numa rota só.
 
-**O que continua igual:**
-- Os 15 min por parada.
-- A espera por horário marcado, de até 3 h.
-
-Esses tempos servem para calcular a chegada em cada parada; não são limite.
+**O que fecha a viagem:**
+- a capacidade (peso e m³);
+- o limite de paradas, se alguém preencher;
+- as 10 h, contando trânsito, 15 min por parada e espera por horário marcado.
 
 **No motor (`backend/vrp_solver.py`):**
-- `solve_vrp` e `avaliar_sequencia` ganharam `jornada_s`. Vazio ou zero quer dizer sem limite, e é assim que a API chama.
-- A dimensão de tempo usa como horizonte uma semana (`SEM_JORNADA_S`), que nenhuma rota do dia alcança.
-- `passa_da_jornada` só vale quando alguém passa uma jornada. Os testes continuam conferindo o mecanismo com 8 h explícitas.
+- `JORNADA_S = 10 * 3600`.
+- `solve_vrp` e `avaliar_sequencia` aceitam `jornada_s`. Vazio usa as 10 h; os testes passam 8 h explícitas para conferir o mecanismo.
 
-**Na tela:** os textos do limite de paradas e do resultado ("o limite foi a capacidade do veículo") não falam mais em jornada.
-
-**Efeito na montagem com vários veículos:** sem a jornada, o motor pode usar menos veículos, cada um com mais paradas, até encher.
+**Na tela:** o texto do limite de paradas e o do resultado voltaram a falar da jornada, agora "de 10 horas".
 
 ## m³ na lista de pedidos e na ficha (02/12/2026)
 
