@@ -107,10 +107,10 @@ class TesteMotorVolume(unittest.TestCase):
     def test_plano_b_soma_volume(self):
         original = vs._resolver
 
-        def quebra(*a):
+        def quebra(*a, **kw):
             if "ordem" in a:
                 raise RuntimeError("simulado")
-            return original(*a)
+            return original(*a, **kw)
 
         peds = [ped("1", "entrega", 50, 6, .05), ped("9", "coleta", 50, 5, .005)]
         with mock.patch.object(vs, "_resolver", side_effect=quebra):

@@ -128,8 +128,13 @@ SPEED_KMH = 40
 # Tempo de serviço por parada: 15 min (900 s)
 SERVICE_TIME_S = 900
 
-# Jornada máxima da viagem e espera máxima numa parada (para cumprir janela)
+# Jornada da viagem: SEM LIMITE desde 02/12/2026 (pedido do Henrique). A viagem fecha pela
+# capacidade (kg e m³) e pelo limite de paradas, se houver. O motor ainda precisa de um
+# horizonte para a dimensão de tempo: uma semana, que nenhuma rota do dia alcança.
+# As funções aceitam jornada_s para quem quiser um limite (os testes usam 8 h).
 JORNADA_S = 8 * 3600
+SEM_JORNADA_S = 7 * 24 * 3600
+# Espera máxima numa parada (para cumprir janela)
 ESPERA_MAX_S = 3 * 3600
 
 # Penalidade por pedido não atendido — valor alto para forçar atendimento
@@ -557,6 +562,7 @@ def avaliar_sequencia(
     saida_min: int | None = None,
     volta: bool = False,
     fator_tempo: float = 1.0,
+    jornada_s: int | None = None,
 ) -> dict:
     """
     Km, tempo e chegada em cada parada para uma ordem JÁ DEFINIDA (a rota que o
@@ -585,7 +591,7 @@ def avaliar_sequencia(
         "mins": max(_calc_mins(seq, dur_mx), math.ceil(volta_s / 60)),
         "chegada_min": [saida_min + int(round(t / 60)) if saida_min is not None else None for t in chegadas],
         "fonte_distancia": fonte,
-        "passa_da_jornada": volta_s > JORNADA_S,
+        "passa_da_jornada": bool(jornada_s) and volta_s > jornada_s,
     }
 
 
@@ -624,6 +630,7 @@ def solve_vrp(
     saida_min: int | None = None,
     volta: bool = False,
     fator_tempo: float = 1.0,
+    jornada_s: int | None = None,
 ) -> dict:
     """
     Resolve VRP com OR-Tools.
@@ -663,12 +670,13 @@ def solve_vrp(
 
     # Janela que não dá para cumprir com esta saída (já passou, ou abre depois
     # do fim da jornada) fica de fora antes de montar o modelo.
+    jornada = int(jornada_s) if jornada_s and jornada_s > 0 else SEM_JORNADA_S
     fora_janela: list[str] = []
     if saida_min is not None:
         cabem = []
         for p in pedidos:
             j = _janela_s(p, saida_min)
-            if j and (j[1] < 0 or j[0] > JORNADA_S - SERVICE_TIME_S):
+            if j and (j[1] < 0 or j[0] > jornada - SERVICE_TIME_S):
                 fora_janela.append(p["nf"])
             else:
                 cabem.append(p)
@@ -707,7 +715,7 @@ def solve_vrp(
 
     def rodar(modo: str, limite: int) -> dict:
         return _resolver(pywrapcp, routing_enums_pb2, pedidos, tipos, janelas, saida_min,
-                         veiculos, dep, dist_mx, dur_mx, limite, modo, volta)
+                         veiculos, dep, dist_mx, dur_mx, limite, modo, volta, jornada=jornada)
 
     if not misto:
         res = rodar("simples", time_limit_s)
@@ -734,7 +742,7 @@ def solve_vrp(
 
 
 def _resolver(pywrapcp, routing_enums_pb2, pedidos, tipos, janelas, saida_min, veiculos,
-              dep, dist_mx, dur_mx, time_limit_s, modo, volta=False) -> dict:
+              dep, dist_mx, dur_mx, time_limit_s, modo, volta=False, jornada=SEM_JORNADA_S) -> dict:
     """Monta e resolve o modelo. modo: "simples" (uma soma de peso) ou
     "ordem" (entregas e coletas separadas, entregas antes das coletas)."""
     n_nodes = len(pedidos) + 1
@@ -770,7 +778,7 @@ def _resolver(pywrapcp, routing_enums_pb2, pedidos, tipos, janelas, saida_min, v
     routing.AddDimension(
         dur_cb_idx,
         ESPERA_MAX_S,  # espera máxima numa parada (janela ainda não abriu)
-        JORNADA_S,     # jornada da viagem
+        jornada,       # jornada da viagem (sem limite: uma semana)
         True,
         "Tempo",
     )
@@ -778,7 +786,7 @@ def _resolver(pywrapcp, routing_enums_pb2, pedidos, tipos, janelas, saida_min, v
     for node in range(1, n_nodes):
         j = janelas[node - 1]
         if j:
-            tempo.CumulVar(manager.NodeToIndex(node)).SetRange(max(0, j[0]), min(j[1], JORNADA_S))
+            tempo.CumulVar(manager.NodeToIndex(node)).SetRange(max(0, j[0]), min(j[1], jornada))
 
     # ── Capacidade (peso) ─────────────────────────────────────────────────────
     caps = [int(v["capKg"]) for v in veiculos]

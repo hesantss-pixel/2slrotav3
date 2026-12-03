@@ -122,10 +122,10 @@ class TesteMotor(unittest.TestCase):
     def test_plano_b_se_o_modelo_misto_falhar(self):
         original = vs._resolver
 
-        def quebra(*a):
+        def quebra(*a, **kw):
             if "ordem" in a:
                 raise RuntimeError("simulado")
-            return original(*a)
+            return original(*a, **kw)
 
         peds = [ped("1", "entrega", 600, .05, .05), ped("9", "coleta", 500, .005, .005)]
         with mock.patch.object(vs, "_resolver", side_effect=quebra):
@@ -192,9 +192,9 @@ class TesteJanela(unittest.TestCase):
         self.assertEqual(r["pedidos"][0]["chegada_min"], 480)
 
 
-def avaliar(pedidos, saida=None, volta=False):
+def avaliar(pedidos, saida=None, volta=False, jornada_s=None):
     with mock.patch.object(vs.requests, "get", side_effect=OSError("sem rede")):
-        return vs.avaliar_sequencia(pedidos, CD, saida, volta)
+        return vs.avaliar_sequencia(pedidos, CD, saida, volta, jornada_s=jornada_s)
 
 
 class TesteAvaliarSequencia(unittest.TestCase):
@@ -244,12 +244,15 @@ class TesteAvaliarSequencia(unittest.TestCase):
     def test_passa_da_jornada(self):
         # janela abre 7 h depois da saída e o ponto fica a ~1 h: volta depois das 8 h
         a = jan(ped("A", "entrega", 10, .3, 0), 420 + 7 * 60, 420 + 7 * 60 + 30)
-        self.assertTrue(avaliar([a], saida=420, volta=True)["passa_da_jornada"])
+        J8 = 8 * 3600
+        self.assertTrue(avaliar([a], saida=420, volta=True, jornada_s=J8)["passa_da_jornada"])
         # sem a volta, a jornada termina na última parada: 7 h + 15 min de atendimento
-        self.assertFalse(avaliar([a], saida=420)["passa_da_jornada"])
+        self.assertFalse(avaliar([a], saida=420, jornada_s=J8)["passa_da_jornada"])
         tarde = jan(ped("T", "entrega", 10, .3, 0), 420 + 7 * 60 + 50, 420 + 8 * 60 + 30)
-        self.assertTrue(avaliar([tarde], saida=420)["passa_da_jornada"])
-        self.assertFalse(avaliar([ped("B", "entrega", 10, .01, 0)], saida=420)["passa_da_jornada"])
+        self.assertTrue(avaliar([tarde], saida=420, jornada_s=J8)["passa_da_jornada"])
+        self.assertFalse(avaliar([ped("B", "entrega", 10, .01, 0)], saida=420, jornada_s=J8)["passa_da_jornada"])
+        # padrão desde 02/12/2026: sem limite de jornada
+        self.assertFalse(avaliar([tarde], saida=420, volta=True)["passa_da_jornada"])
 
     def test_limite_de_paradas(self):
         with self.assertRaises(ValueError):
@@ -487,13 +490,19 @@ class TesteFatorDeTempo(unittest.TestCase):
         # 6 h de estrada: com fator 1,5 vira 9 h e não cabe na jornada de 8 h
         a = ped("A", "entrega", 10, .03, 0)
         tab = _tabela([[0, 300000], [300000, 0]], [[0, 6 * 3600], [6 * 3600, 0]])
+        J8 = 8 * 3600
         with mock.patch.object(vs.requests, "get", return_value=tab):
-            ok_ = vs.solve_vrp([a], veic(1000, 10), 5, CD, 420, False, 1.0)
+            ok_ = vs.solve_vrp([a], veic(1000, 10), 5, CD, 420, False, 1.0, jornada_s=J8)
         with mock.patch.object(vs.requests, "get", return_value=tab):
-            fora = vs.solve_vrp([a], veic(1000, 10), 5, CD, 420, False, 1.5)
+            fora = vs.solve_vrp([a], veic(1000, 10), 5, CD, 420, False, 1.5, jornada_s=J8)
         self.assertEqual(len(ok_["routes"]), 1)
         self.assertEqual(fora["routes"], [])
         self.assertEqual(fora["nao_alocados"], ["A"])
+        # padrão desde 02/12/2026: sem limite de jornada, as 9 h de estrada entram
+        with mock.patch.object(vs.requests, "get", return_value=tab):
+            sem = vs.solve_vrp([a], veic(1000, 10), 5, CD, 420, False, 1.5)
+        self.assertEqual(len(sem["routes"]), 1)
+        self.assertEqual(sem["nao_alocados"], [])
 
 
 class TesteMatrizEmBlocos(unittest.TestCase):
