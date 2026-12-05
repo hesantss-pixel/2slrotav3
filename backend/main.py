@@ -36,6 +36,7 @@ from nf_parser    import parse_many
 import auth_firebase
 import vrp_solver
 import km_rastro
+import encaixe
 import entrada
 import entrada_email
 import geocode_google
@@ -408,6 +409,14 @@ class AvaliarRequest(BaseModel):
     fator_tempo: float = Field(1.0, ge=0.5, le=3.0)
 
 
+class SugerirColetaRequest(BaseModel):
+    """Coleta nova e os veículos em rota (posição atual, carga a bordo e paradas que faltam)."""
+    model_config = {"extra": "ignore"}
+    coleta:      dict
+    veiculos:    list[dict] = Field(default_factory=list)
+    fator_tempo: float = Field(1.0, ge=0.5, le=3.0)
+
+
 class KmRastroRequest(BaseModel):
     """Rastro do GPS do motorista: [{lat, lng, t (ms), acc (m)}]."""
     model_config = {"extra": "ignore"}
@@ -640,6 +649,30 @@ def avaliar(body: AvaliarRequest, quem: tuple = Depends(exigir_login_ou_demo)):
         caminho = [dep, *pedidos] + ([dep] if body.volta else [])
         medida["tracado"] = tracado_rota(caminho)
     return medida
+
+
+@app.post("/sugerir-coleta")
+def sugerir_coleta(body: SugerirColetaRequest, quem: tuple = Depends(exigir_login_ou_demo)):
+    """Veículos em rota que podem passar numa coleta nova, do menor desvio para o maior:
+    a melhor posição na sequência que falta, se cabe (kg e m³), chegada e término.
+    Não lê nem grava o banco: o operador escolhe e a tela grava."""
+    _limite_demo(quem, "sugerir_coleta", 300)
+    def ok(p):
+        try:
+            return -90 <= float(p["lat"]) <= 90 and -180 <= float(p["lng"]) <= 180
+        except (KeyError, TypeError, ValueError):
+            return False
+    if not ok(body.coleta):
+        raise HTTPException(status_code=422, detail="A coleta precisa de lat e lng.")
+    for v in body.veiculos:
+        if not ok(v) or not all(ok(p) for p in (v.get("restantes") or [])):
+            raise HTTPException(status_code=422, detail="Cada veículo e cada parada precisam de lat e lng.")
+    if not body.veiculos:
+        return {"opcoes": [], "total_que_servem": 0, "descartados": {}, "fonte_distancia": "—"}
+    try:
+        return encaixe.sugerir(body.coleta, body.veiculos, body.fator_tempo)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @app.post("/km-rastro")

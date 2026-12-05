@@ -292,6 +292,28 @@ label.fm-item{cursor:pointer;}
 .ped-reent.espera{background:#fff8e6;border-color:#f0d48a;}
 .ped-reent span{display:block;margin-top:2px;color:var(--text2);}
 .ped-reent .btn-sm{margin-top:8px;}
+/* Coleta no meio do dia: veículos na rua que podem buscar (05/12/2026) */
+.ped-enc{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#f6f8fb;border:1px solid var(--border2);font-size:12.5px;line-height:1.5;color:var(--text);}
+.ped-enc .enc-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.ped-enc .enc-op{margin-top:10px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid var(--border);}
+.ped-enc .enc-op.melhor{border-color:var(--vv);box-shadow:0 0 0 1px var(--vv) inset;}
+.ped-enc .enc-nome{font-family:var(--sans);font-weight:800;font-size:13px;}
+.ped-enc .enc-l{color:var(--text2);margin-top:2px;}
+.ped-enc .enc-l b{color:var(--text);}
+.ped-enc .enc-av{color:#a3570a;margin-top:2px;}
+.ped-enc .enc-sub{color:var(--text3);font-size:11.5px;margin-top:4px;}
+.ped-enc .enc-op .btn-sm{margin-top:8px;}
+.ped-enc .enc-pe{color:var(--text3);font-size:11.5px;margin-top:8px;}
+.ped-enc.ok{background:#ecf8f2;border-color:#b6e2cb;}
+#aviso-coleta{position:fixed;right:18px;bottom:18px;z-index:2500;width:min(360px,calc(100vw - 24px));background:#fff;border:1px solid var(--border2);border-left:4px solid var(--vv);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(13,27,46,.16);font-size:12.5px;line-height:1.45;color:var(--text);}
+#aviso-coleta .ac-tit{font-family:var(--sans);font-weight:800;font-size:13px;padding-right:26px;}
+#aviso-coleta .ac-txt{color:var(--text2);margin-top:2px;}
+#aviso-coleta .ac-act{display:flex;gap:8px;margin-top:10px;}
+#aviso-coleta .ac-x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:none;background:none;font-size:18px;color:var(--text3);cursor:pointer;border-radius:8px;}
+#aviso-coleta .ac-x:hover{background:var(--s3);}
+@media (max-width:640px){ #aviso-coleta{right:12px;left:12px;width:auto;bottom:70px;} }
+.alert-row.clicavel{cursor:pointer;border-radius:8px;}
+.alert-row.clicavel:hover,.alert-row.clicavel:focus-visible{background:var(--s3);}
 /* Conferir colunas da planilha / relatório de TMS */
 .col-modal{max-width:560px;}
 .col-intro{font-size:13px;color:var(--text2);line-height:1.5;margin:0 0 12px;}
@@ -1640,6 +1662,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
     <div class="modal-head"><div class="modal-title" id="ped-tit">Novo pedido</div><button type="button" class="ped-lixo" id="ped-lixo" onclick="excluirPedido()" aria-label="Excluir pedido" title="Excluir pedido" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span>Excluir</span></button><button type="button" class="modal-close" onclick="fecharPedido()" aria-label="Fechar">✕</button></div>
     <div class="ped-aviso" id="ped-aviso" hidden></div>
     <div class="ped-reent" id="ped-reent" hidden></div>
+    <div class="ped-enc" id="ped-enc" aria-live="polite" hidden></div>
     <form id="ped-form" class="ped-form" novalidate onsubmit="event.preventDefault();salvarPedido()">
       <span class="field-lbl" id="ped-tipo-lbl" style="margin-top:0">Tipo</span>
       <div class="seg" id="ped-tipo" role="group" aria-labelledby="ped-tipo-lbl">
@@ -2261,6 +2284,7 @@ function carregarPedidos(){
     if(document.getElementById('page-mapa')?.style.display==='block'){ atualizarMapaCompleto(); }
     if(document.getElementById('page-produtos')?.style.display==='block'){ renderProdutosPage(); }
     if(!modoDemo) _avisarChegadas();
+    _avisarColetasNovas();   // coleta nova com veículo na rua: aviso com "Ver quem pode buscar"
     // baixas que chegaram antes dos pedidos carregarem
     Object.entries(baixasPorRota).forEach(([rid,b])=>_aplicarBaixas(rotasFirebase[rid],b));
   }, ()=>{ modoDemo=true; allOrders=gerarDemoOrders(); render(); });
@@ -2346,13 +2370,15 @@ function render(){
   const atrasados = agendados.filter(o=>o._diff<0).length;
   const urgentes  = pendentes.filter(o=>o.urgente).length;
   const isolados  = pendentes.filter(_pedidoIsolado).length;
+  const colEnc=_rotasNaRua().length?_coletasParaEncaixe().length:0;
   const alerts=[
+    {cor:'var(--navy)',   txt:'Coletas pendentes com veículo na rua: veja quem pode buscar', n:colEnc, acao:'abrirColetasEncaixe()'},
     {cor:'var(--red)',    txt:'Pedidos agendados atrasados', n:atrasados},
     {cor:'var(--yellow)', txt:'Pedidos marcados como urgentes', n:urgentes},
     {cor:'var(--vv)',   txt:`Pedidos a mais de ${RAIO_ISOLADO_KM} km do centro de distribuição`, n:isolados},
   ].filter(a=>a.n>0);
   document.getElementById('alert-list').innerHTML = alerts.length
-    ? alerts.map(a=>`<div class="alert-row"><div class="alert-dot" style="background:${a.cor}"></div>${a.txt}<div class="alert-count">${a.n}</div></div>`).join('')
+    ? alerts.map(a=>`<div class="alert-row${a.acao?' clicavel':''}"${a.acao?` role="button" tabindex="0" onclick="${a.acao}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${a.acao}}"`:''}><div class="alert-dot" style="background:${a.cor}"></div>${a.txt}<div class="alert-count">${a.n}</div></div>`).join('')
     : `<div class="empty-mini">Nenhum alerta no momento ✅</div>`;
 
   // Insights (heurística local; "Analisar com IA" abre o chat)
@@ -2670,7 +2696,7 @@ function _relCalcular(intervalo){
     const c=cont[r.id], par=Number(r.num_paradas)||(r.paradas||[]).length;
     const med=_medirRota(r,_horaDeRota(r,null)), hp=r.km_painel, g=r.km_gps;
     // ocupação: o máximo a bordo contra o que o veículo leva (peso) e o que a viagem podia usar do baú (m³)
-    const ps=_verLista(r.paradas).filter(Boolean), cg=_perfilCarga(ps), vl=_perfilVolume(ps);
+    const ps=_paradasVisita(r).filter(Boolean), cg=_perfilCarga(ps), vl=_perfilVolume(ps);   // na ordem de visita
     // paradas sem baixa (índice na rota, que é o do link do motorista)
     const todas=Array.isArray(r.paradas)?r.paradas:Object.values(r.paradas||{});
     const semLista=todas.map((x,i)=>({x,i})).filter(({x})=>{ if(!x) return false; const c=pedidosCrus&&pedidosCrus[_idDe(x)];
@@ -3519,7 +3545,7 @@ function _pedSetTipo(t){
     ? 'Coleta: o veículo busca neste endereço e traz para o centro de distribuição.'
     : 'Entrega: o veículo leva do centro de distribuição até este endereço.';
 }
-function abrirPedido(id){
+function abrirPedido(id,opt){
   const o = id==null ? null : allOrders.find(x=>x.id===id);
   if(id!=null && !o){ _toast('Esse pedido não está mais na lista.'); return; }
   _pedEdit=o; _pedFoco=document.activeElement;
@@ -3562,6 +3588,7 @@ function abrirPedido(id){
   else if(!o&&modoDemo) avisos.push('Ao salvar, os pedidos de exemplo saem da tela e passam a aparecer só os seus.');
   const av=$id('ped-aviso'); av.hidden=!avisos.length; av.textContent=avisos.join(' ');
   _pedReentBox(o,bloq);
+  _pedEncBox(o,bloq,!!(opt&&opt.encaixe));
   $id('ped-form').querySelectorAll('input,#ped-tipo button,#ped-buscar').forEach(el=>{ el.disabled=bloq; });
   $id('ped-salvar').hidden=bloq; $id('ped-salvar').disabled=false; $id('ped-salvar').textContent=o?'Salvar alterações':'Cadastrar pedido';
   $id('ped-excluir').hidden=!podeExcluir; $id('ped-lixo').hidden=!podeExcluir;
@@ -3773,6 +3800,7 @@ async function salvarPedido(){
     }
   }
   fecharPedido();
+  if(!o&&tipo==='coleta') _avisarColetasNovas();
   _toast((o?`Pedido NF ${nf} atualizado.`:`Pedido NF ${nf} cadastrado.`)+(outros?` O ponto também foi usado em ${_plural(outros,'outro pedido','outros pedidos')} do mesmo endereço.`:''));
 }
 window.salvarPedido=salvarPedido;
@@ -7347,12 +7375,23 @@ function _dadosEntregador(r){
       deposito:{ nome:DEPOT.name, lat:DEPOT.lat, lng:DEPOT.lng } },
     paradas:(r.paradas||[]).map(p=>({ nf:String(p.nf), tipo:_tipoDe(p), dest:p.dest||'', endereco:p.endereco||'', bairro:p.bairro||'', cidade:p.cidade||'', uf:p.uf||'', cep:p.cep||'',
       lat:Number.isFinite(p.lat)?p.lat:null, lng:Number.isFinite(p.lng)?p.lng:null, peso:p.peso||0, itens:p.itens||1,
-      chegada_min:p.chegada_min??null, janela_ini:p.janela_ini??null, janela_fim:p.janela_fim??null })),
+      chegada_min:p.chegada_min??null, janela_ini:p.janela_ini??null, janela_fim:p.janela_fim??null,
+      ...(p.ordem!=null&&Number.isFinite(+p.ordem)?{ordem:+p.ordem}:{}), ...(p.encaixe?{encaixe:true}:{}) })),   // coleta encaixada no meio do dia
     expira: Date.now()+LINK_DIAS*864e5,
     ...(EID?{eid:EID}:{}),
   };
 }
 
+// Como cada parada fica gravada na rota confirmada (a mesma para a coleta encaixada depois)
+function _paradaParaRota(p){
+  return { id:_idDe(p), nf:String(p.nf), tipo:_tipoDe(p), dest:p.dest||'', endereco:p.endereco||'', bairro:p.bairro||'', cidade:p.cidade||'', uf:p.uf||'', cep:p.cep||'',
+    peso:p.peso||0, itens:p.itens||1, lat:Number.isFinite(p.lat)?p.lat:null, lng:Number.isFinite(p.lng)?p.lng:null,
+    ...(+p.m3>0?{m3:+p.m3, m3Fonte:p.m3Fonte||''}:{}),
+    ...(()=>{ const cx=_caixasDe(p).filter(c=>!c.aprox), z=_perigosoDe(p), cm=v=>Math.round(v*1000)/10;
+      const rg=_regrasCarga(p);
+      return {...(cx.length?{cx:cx.map(c=>({c:cm(c.c),l:cm(c.l),a:cm(c.a),q:c.q}))}:{}), ...(z?{perigoso:z}:{}), ...(rg?{regras:rg}:{})}; })(),
+    chegada_min:p.chegada_min??null, janela_ini:p.janela_ini??null, janela_fim:p.janela_fim??null };
+}
 async function confirmarRotaD(){
   if(!rotaGeradaD.length){ return; }
   const btn=document.getElementById('btn-confirmar-rota');
@@ -7374,13 +7413,7 @@ async function confirmarRotaD(){
   try{
     const agora=new Date().toISOString(), rotaId='rota_'+Date.now();
     const rotas=rotaGeradaD.map((r,i)=>{
-      const paradas=(r.pedidos||r.paradas||[]).map(p=>({ id:_idDe(p), nf:String(p.nf), tipo:_tipoDe(p), dest:p.dest||'', endereco:p.endereco||'', bairro:p.bairro||'', cidade:p.cidade||'', uf:p.uf||'', cep:p.cep||'',
-        peso:p.peso||0, itens:p.itens||1, lat:Number.isFinite(p.lat)?p.lat:null, lng:Number.isFinite(p.lng)?p.lng:null,
-        ...(+p.m3>0?{m3:+p.m3, m3Fonte:p.m3Fonte||''}:{}),
-        ...(()=>{ const cx=_caixasDe(p).filter(c=>!c.aprox), z=_perigosoDe(p), cm=v=>Math.round(v*1000)/10;
-          const rg=_regrasCarga(p);
-          return {...(cx.length?{cx:cx.map(c=>({c:cm(c.c),l:cm(c.l),a:cm(c.a),q:c.q}))}:{}), ...(z?{perigoso:z}:{}), ...(rg?{regras:rg}:{})}; })(),
-        chegada_min:p.chegada_min??null, janela_ini:p.janela_ini??null, janela_fim:p.janela_fim??null }));
+      const paradas=(r.pedidos||r.paradas||[]).map(_paradaParaRota);
       const nP=_contarTipos(paradas);
       const m3Tot=Math.round(paradas.reduce((s,p)=>s+(+p.m3||0),0)*1000)/1000;
       const v=_vD(r), bauV=_bauV(v);
@@ -7489,14 +7522,16 @@ function _simularVeiculosDemo(){
     let mudou=false;
     (modoDemo?rotasConfirmadasDemo:Object.values(rotasFirebase)).forEach(r=>{
       if(!r||r.status==='devolvida'||r.status==='apagada') return;
-      const pts=[{lat:DEPOT.lat,lng:DEPOT.lng},...(r.paradas||[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)),{lat:DEPOT.lat,lng:DEPOT.lng}];
+      // na ordem de visita; a baixa vai no número da parada (como no link do motorista)
+      const ps=_arrParadas(r), vis=_ordemIdx(r).filter(i=>ps[i]&&Number.isFinite(ps[i].lat)&&Number.isFinite(ps[i].lng));
+      const pts=[{lat:DEPOT.lat,lng:DEPOT.lng},...vis.map(i=>ps[i]),{lat:DEPOT.lat,lng:DEPOT.lng}];
       if(pts.length<2) return;
       const seg=(Date.now()-(Date.parse(r.criada_em)||Date.now()))/1000/20;
       const i=Math.min(Math.floor(seg),pts.length-2), f=Math.min(1,seg-i), a=pts[i], b=pts[i+1];
       posicaoPorRota[r.id]={lat:a.lat+(b.lat-a.lat)*f,lng:a.lng+(b.lng-a.lng)*f,hora:Date.now(),simulado:true};
       // baixas simuladas: cada parada alcançada vira "feita"
       const bx=baixasPorRota[r.id]=baixasPorRota[r.id]||{};
-      for(let k=0;k<Math.min(pts.length-2,Math.floor(seg));k++){ if(!bx[k]){ bx[k]={status:'feito',hora:Date.now(),recebedor:'(simulação)'}; mudou=true; } }
+      for(let k=0;k<Math.min(pts.length-2,Math.floor(seg));k++){ const j=vis[k]; if(!bx[j]){ bx[j]={status:'feito',hora:Date.now(),recebedor:'(simulação)'}; mudou=true; } }
     });
     if(mudou && document.getElementById('page-rotas')?.style.display==='block') renderRotasConfirmadas();
     _atualizarVeiculos();
@@ -7579,7 +7614,7 @@ function _linkSistema(){ return location.origin+location.pathname.replace(/[^/]*
 function _linkMotoristaDemo(r){
   const n=(v,c)=>Number.isFinite(v)?+v.toFixed(c):null;
   const d={ i:{v:r.veiculo||'',m:r.motorista||'',d:r.data||'',s:r.saida??null,c:DEPOT.name},
-    p:(r.paradas||[]).map(p=>[String(p.nf),_tipoDe(p)==='coleta'?1:0,p.dest||'',p.endereco||'',p.bairro||'',p.cidade||'',p.uf||'',p.cep||'',
+    p:_paradasVisita(r).filter(Boolean).map(p=>[String(p.nf),_tipoDe(p)==='coleta'?1:0,p.dest||'',p.endereco||'',p.bairro||'',p.cidade||'',p.uf||'',p.cep||'',
       n(p.lat,5),n(p.lng,5),p.peso||0,p.itens||1,p.chegada_min??null,p.janela_ini??null,p.janela_fim??null,
       (z=>z?(z.onu||'sim'):null)(_perigosoDe(p))]) };
   return _linkSistema()+'motorista.html#demo='+_b64url(JSON.stringify(d));
@@ -7607,6 +7642,282 @@ function enviarLinkWhatsApp(rid){
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank','noopener');
 }
 window.enviarLinkWhatsApp=enviarLinkWhatsApp;
+
+// ══════════════════════════════════════════════════════════════════════════
+// COLETA NO MEIO DO DIA (05/12/2026): qual veículo que já está na rua pode buscar
+// ══════════════════════════════════════════════════════════════════════════
+// O servidor de rotas procura, em cada veículo, onde a coleta entra no que falta da rota
+// com menos tempo a mais, e confere se cabe (kg e m³ a bordo em cada trecho), se ele chega
+// no horário da coleta e se não passa da jornada. Quem escolhe é o operador.
+// A parada encaixada vai para o FIM da lista da rota: as baixas do motorista são gravadas
+// pelo número da parada e não podem trocar de parada. O campo "ordem" dá a sequência de visita.
+const ENC_GPS_MS=20*60e3;      // posição do celular mais velha que isso não serve
+const ENC_FIM_MS=60*60e3;      // tudo com baixa há mais de 1 h e sem GPS: já deve estar no CD
+const ENC_VALIDADE_MS=10*60e3; // sugestão mais velha que isso é calculada de novo
+function _arrParadas(r){
+  const x=r&&r.paradas;
+  if(Array.isArray(x)) return x;
+  const a=[]; if(x&&typeof x==='object') Object.keys(x).forEach(k=>{ if(/^\d+$/.test(k)) a[+k]=x[k]; });
+  return a;
+}
+function _ordemDe(p,i){ return p&&p.ordem!=null&&Number.isFinite(+p.ordem)?+p.ordem:i; }
+function _ordemIdx(r){ const ps=_arrParadas(r); return Array.from(ps.keys()).sort((a,b)=>_ordemDe(ps[a],a)-_ordemDe(ps[b],b)||a-b); }
+function _paradasVisita(r){ const ps=_arrParadas(r); return _ordemIdx(r).map(i=>ps[i]); }
+function _temXY(p){ return !!p&&p.lat!=null&&p.lng!=null&&Number.isFinite(+p.lat)&&Number.isFinite(+p.lng); }
+function _minAgora(){ const d=new Date(); return d.getHours()*60+d.getMinutes(); }
+function _minDoIso(iso){ const t=Date.parse(iso||''); if(!Number.isFinite(t)) return null; const d=new Date(t); return d.getHours()*60+d.getMinutes(); }
+// Rotas de hoje que ainda estão na rua (confirmadas, não devolvidas nem apagadas)
+function _rotasNaRua(){
+  const hoje=_hojeISO();
+  return _rotasAtivas().filter(r=>r&&r.status==='em_rota'&&(r.data||'')===hoje&&_arrParadas(r).some(Boolean));
+}
+// Coletas pendentes que podem entrar numa rota de hoje
+function _coletasParaEncaixe(){
+  return allOrders.filter(o=>o.status==='pendente'&&_tipoDe(o)==='coleta'&&!_agendadoFuturo(o)&&!_emEspera(o));
+}
+// O que o servidor precisa de cada veículo: onde está, a carga a bordo e o que falta
+function _encaixeVeiculos(){
+  const agora=Date.now(), agoraMin=_minAgora(), out=[];
+  _rotasNaRua().forEach(r=>{
+    const ps=_arrParadas(r), bx=baixasPorRota[r.id]||{};
+    const ord=_ordemIdx(r).filter(i=>ps[i]);
+    const feitas=ord.filter(i=>bx[i]), falta=ord.filter(i=>!bx[i]);
+    const ultHora=feitas.reduce((m,i)=>Math.max(m,+bx[i].hora||0),0);
+    const pos=posicaoPorRota[r.id], gpsOk=!!pos&&_temXY(pos)&&agora-(+pos.hora||0)<ENC_GPS_MS;
+    if(!falta.length&&!gpsOk&&agora-ultHora>ENC_FIM_MS) return;
+    let lat, lng, ini=agoraMin, onde;
+    if(gpsOk){ lat=+pos.lat; lng=+pos.lng; onde={t:'gps',hora:+pos.hora,simulado:!!pos.simulado}; }
+    else if(feitas.length){
+      const ult=feitas.filter(i=>_temXY(ps[i])).sort((a,b)=>(+bx[b].hora||0)-(+bx[a].hora||0))[0];
+      const p=ult!=null?ps[ult]:DEPOT; lat=+p.lat; lng=+p.lng; onde={t:'baixa',hora:ultHora,nf:ult!=null?ps[ult].nf:''};
+    } else {
+      lat=DEPOT.lat; lng=DEPOT.lng;
+      const s=r.saida!=null&&Number.isFinite(+r.saida)?+r.saida:null;
+      if(s!=null&&s>agoraMin){ ini=s; onde={t:'cd',sai:s}; } else onde={t:'cd'};
+    }
+    // a bordo agora: entrega sem baixa "feito" (a não realizada volta no baú) e coleta já feita
+    let kg=0, m3=0;
+    ord.forEach(i=>{ const p=ps[i], b=bx[i], feito=!!b&&b.status==='feito';
+      if(_tipoDe(p)==='coleta'?feito:!feito){ kg+=+p.peso||0; m3+=+p.m3||0; } });
+    const restIdx=falta.filter(i=>_temXY(ps[i]));
+    if(restIdx.length>120) return;
+    const saida=r.saida!=null&&Number.isFinite(+r.saida)?+r.saida:(_minDoIso(r.criada_em)??agoraMin);
+    out.push({ r, restIdx, onde, n:ps.length, nb:Object.keys(bx).length, req:{
+      id:r.id, lat, lng, inicio_min:ini, saida_min:saida,
+      carga_kg:Math.round(kg*10)/10, carga_m3:Math.round(m3*1000)/1000,
+      cap_kg:+r.cap_kg||0, cap_m3:+r.cap_m3||0, volta:r.volta!==false,
+      deposito:{lat:DEPOT.lat,lng:DEPOT.lng},
+      restantes:restIdx.map(i=>{ const p=ps[i]; return {lat:+p.lat,lng:+p.lng,tipo:_tipoDe(p),peso:+p.peso||0,m3:+p.m3||0,
+        janela_ini:p.janela_ini??null,janela_fim:p.janela_fim??null}; }) } });
+  });
+  return out.slice(0,40);
+}
+// A coleta como ela entra na rota: m³ resolvido e o horário marcado, se for para hoje
+function _coletaDoPedido(o){
+  const mi=_m3Info(o,_cfgCubagem()), j=o.agendado&&o.dataAgendada===_hojeISO()?_janelaDe(o):null;
+  return {...o, m3:Math.round((+mi.m3||0)*1000)/1000, m3Fonte:mi.fonte, m3Ok:mi.completo, ...(j?{janela_ini:j[0],janela_fim:j[1]}:{})};
+}
+function _nomeRota(r){
+  return `${r.veiculo||'Veículo'}${r.motorista?' — '+r.motorista:''}${r.placa&&!String(r.veiculo||'').includes(_placaFmt(r.placa))?' · '+_placaFmt(r.placa):''}`;
+}
+// Onde a coleta entra, em palavras (depois_de: posição no que falta; -1 = antes da próxima)
+function _ondeEntra(v,op){
+  const ps=_arrParadas(v.r), ant=op.depois_de>=0?ps[v.restIdx[op.depois_de]]:null, prox=ps[v.restIdx[op.depois_de+1]];
+  const nome=p=>`NF ${esc(p.nf)}${p.cidade?' ('+esc(p.cidade)+')':''}`;
+  if(!ant) return prox?`Entra agora, antes da próxima parada (${nome(prox)})`:'Entra agora: não falta nenhuma parada';
+  return `Entra depois da ${nome(ant)}${prox?'':', a última parada'}`;
+}
+function _semHtml(t){ return String(t||'').replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&'); }
+function _posicaoTxt(w){
+  if(!w) return '';
+  if(w.t==='gps') return w.simulado?'Posição simulada (conta de demonstração).':`Posição pelo celular do motorista, ${_haVisto(w.hora)}.`;
+  if(w.t==='baixa') return `Posição estimada pela última baixa${w.nf?' (NF '+esc(w.nf)+')':''}, ${_haVisto(w.hora)}.`;
+  return w.sai!=null?`Ainda no centro de distribuição: sai às ${_hhmm(w.sai)}.`:'Sem baixa nem localização ainda: contado a partir do centro de distribuição.';
+}
+// Caixa no pedido (só coleta pendente, com veículo na rua hoje)
+let _encSug=null, _encFeito=null;
+function _pedEncBox(o,bloq,auto){
+  const box=$id('ped-enc'); if(!box) return;
+  box.className='ped-enc';
+  if(o&&_encFeito&&_encFeito.pid===o.id){ box.hidden=false; box.className='ped-enc ok'; box.innerHTML=_htmlEncaixeFeito(); return; }
+  _encFeito=null;
+  const naRua=_rotasNaRua();
+  if(!o||bloq||_tipoDe(o)!=='coleta'||o.status!=='pendente'||_emEspera(o)||!naRua.length){ box.hidden=true; box.innerHTML=''; return; }
+  box.hidden=false;
+  if(_agendadoFuturo(o)){ box.textContent=`Coleta agendada para ${_dataBR(o.dataAgendada)}: não entra nas rotas de hoje.`; return; }
+  box.innerHTML=`<div class="enc-cab"><span><b>${_plural(naRua.length,'veículo na rua','veículos na rua')} hoje.</b> Veja quem pode buscar esta coleta.</span>
+    <button type="button" class="btn-sm on" onclick="sugerirEncaixe()">Ver quem pode buscar</button></div>`;
+  if(auto) sugerirEncaixe();
+}
+async function sugerirEncaixe(){
+  const o=_pedEdit, box=$id('ped-enc'); if(!o||!box) return;
+  const aberto=()=>_pedEdit===o&&$id('modal-pedido').classList.contains('open');
+  if(o.geoStatus!=='ok'){
+    box.innerHTML='<b>Falta o local da coleta no mapa.</b><div class="enc-l">Confira o endereço ou marque o ponto no mapa abaixo e salve. Depois toque de novo em “Ver quem pode buscar”.</div>';
+    return;
+  }
+  const vs=_encaixeVeiculos();
+  if(!vs.length){ box.textContent='Os veículos de hoje já terminaram as paradas.'; return; }
+  const c=_coletaDoPedido(o);
+  box.innerHTML=`<div class="enc-cab"><span>Calculando com ${_plural(vs.length,'veículo','veículos')} na rua…</span></div>`;
+  let d;
+  try{
+    d=await apiPost('/sugerir-coleta',{ coleta:{lat:+o.lat,lng:+o.lng,peso:+o.peso||0,m3:+c.m3||0,janela_ini:c.janela_ini??null,janela_fim:c.janela_fim??null},
+      veiculos:vs.map(v=>v.req), fator_tempo:FATOR_TEMPO });
+  }catch(e){
+    if(!aberto()) return;
+    box.innerHTML=`<div class="enc-cab"><span>Não deu para calcular agora: ${esc(e.message)}.</span><button type="button" class="btn-sm" onclick="sugerirEncaixe()">Tentar de novo</button></div>`;
+    return;
+  }
+  if(!aberto()) return;   // o operador já fechou ou abriu outro pedido
+  _encSug={pid:o.id, coleta:c, vs:Object.fromEntries(vs.map(v=>[v.r.id,v])), opcoes:(d.opcoes||[]).filter(op=>vs.some(v=>v.r.id===op.id)), em:Date.now()};
+  box.innerHTML=_htmlEncaixe(d,o);
+}
+window.sugerirEncaixe=sugerirEncaixe;
+function _htmlEncaixe(d,o){
+  const ops=_encSug.opcoes, fora=d.descartados||{};
+  const porque=[fora.sem_espaco?`${fora.sem_espaco} sem espaço`:'',
+    fora.fora_do_horario?`${fora.fora_do_horario} não ${fora.fora_do_horario===1?'chega':'chegam'} no horário da coleta`:'',
+    fora.jornada?`${fora.jornada} ${fora.jornada===1?'passaria':'passariam'} das 10 h de jornada`:''].filter(Boolean).join(', ');
+  const notas=[];
+  if(_aprox(o)) notas.push('O local da coleta é aproximado (pelo bairro ou pela cidade): os horários podem mudar.');
+  if(_eReta(d.fonte_distancia)) notas.push('O cálculo pelas ruas não respondeu agora: tempos e km estimados em linha reta.');
+  const rodape=notas.length?`<div class="enc-pe">${notas.join(' ')}</div>`:'';
+  if(!ops.length) return `<b>Nenhum veículo na rua consegue buscar esta coleta hoje.</b>${porque?`<div class="enc-l">${esc(porque)}.</div>`:''}
+    <div class="enc-l">Ela continua pendente e entra na próxima rota.</div>${rodape}`;
+  const linhas=ops.map((op,k)=>{
+    const v=_encSug.vs[op.id], r=v.r, ps=_arrParadas(r);
+    const cap=op.sobra_kg!=null?`Cabe: sobram <b>${Math.max(0,Math.round(op.sobra_kg)).toLocaleString('pt-BR')} kg</b>${op.sobra_m3!=null&&+_encSug.coleta.m3>0?` e ${_fmtM3(Math.max(0,op.sobra_m3))} m³`:''} no trecho mais cheio`
+      :'Capacidade do veículo não está na rota: confira se cabe';
+    const fim=r.volta===false?'termina':'volta ao CD';
+    const atr=(op.atrasa||[]).map(i=>ps[v.restIdx[i]]).filter(Boolean);
+    return `<div class="enc-op${k?'':' melhor'}">
+      <div class="enc-nome">${k?'':'Melhor opção: '}${esc(_nomeRota(r))}</div>
+      <div class="enc-l"><b>+${op.desvio_min} min</b> e +${_x(+op.desvio_km||0)} km na rota · chega na coleta ~<b>${_hhmm(op.chegada_coleta_min)}</b></div>
+      <div class="enc-l">${_ondeEntra(v,op)}${op.antes_de_entregas?'':', depois das entregas'}</div>
+      <div class="enc-l">${cap} · ${fim} ~${_hhmm(op.termino_min)} (era ${_hhmm(op.termino_antes_min)})</div>
+      ${atr.length?`<div class="enc-av">Atrasa ${atr.length===1?'1 parada':atr.length+' paradas'} com horário marcado: NF ${atr.map(p=>esc(p.nf)).join(', ')}</div>`:''}
+      <div class="enc-sub">${_posicaoTxt(v.onde)}</div>
+      <button type="button" class="btn-sm on" onclick="encaixarColeta(${k})">Encaixar nesta rota</button>
+    </div>`;
+  }).join('');
+  const mais=d.total_que_servem>ops.length?`Mais ${_plural(d.total_que_servem-ops.length,'veículo também serve','veículos também servem')}, com mais desvio. `:'';
+  return `<div class="enc-cab"><span><b>Quem pode buscar</b> (menor desvio primeiro)</span><button type="button" class="btn-sm" onclick="sugerirEncaixe()">Calcular de novo</button></div>
+    ${linhas}<div class="enc-pe">${mais}${porque?'Não servem: '+esc(porque)+'.':''}</div>${rodape}`;
+}
+async function encaixarColeta(k){
+  const s=_encSug, o=_pedEdit, op=s&&s.opcoes[k], box=$id('ped-enc');
+  if(!s||!o||s.pid!==o.id||!op||!box) return;
+  const v=s.vs[op.id], r=_rotaPorId(op.id), atual=allOrders.find(x=>x.id===o.id);
+  const deNovo=t=>{ box.innerHTML=`<div class="enc-cab"><span>${t}</span><button type="button" class="btn-sm on" onclick="sugerirEncaixe()">Calcular de novo</button></div>`; };
+  if(!atual||atual.status!=='pendente'){ box.textContent='Esta coleta não está mais pendente.'; return; }
+  if(!r||r.status!=='em_rota'||_arrParadas(r).length!==v.n||Object.keys(baixasPorRota[r.id]||{}).length!==v.nb) return deNovo('A rota mudou desde o cálculo (baixa nova ou parada nova).');
+  if(Date.now()-s.em>ENC_VALIDADE_MS) return deNovo('O cálculo tem mais de 10 minutos.');
+  if(_arrParadas(r).some(p=>p&&_idDe(p)===o.id)){ box.textContent='Esta coleta já está nessa rota.'; return; }
+  const comLink=!modoDemo&&!contaDemo&&!!r.token, linkVale=comLink&&(+r.link_expira||0)>Date.now();
+  if(!confirm(`Encaixar a coleta NF ${o.nf} na rota ${_nomeRota(r)}?\n\n${_semHtml(_ondeEntra(v,op))}. Chega na coleta ~${_hhmm(op.chegada_coleta_min)}.${linkVale?'\nO link do motorista mostra a nova parada na hora.':''}`)) return;
+  // a nova parada vai para o fim da lista; a ordem de visita põe ela no lugar escolhido
+  const ps=_arrParadas(r), n=ps.length, ord=_ordemIdx(r).filter(i=>ps[i]);
+  let pos=op.depois_de>=0?ord.indexOf(v.restIdx[op.depois_de])+1:(v.restIdx.length?ord.indexOf(v.restIdx[0]):ord.length);
+  if(pos<0||pos>ord.length) pos=ord.length;
+  ord.splice(pos,0,n);
+  const ordem={}; ord.forEach((i,j)=>{ ordem[i]=j; });
+  const nova={..._paradaParaRota({...s.coleta, chegada_min:Number.isFinite(+op.chegada_coleta_min)?+op.chegada_coleta_min:null}), ordem:ordem[n], encaixe:true};
+  const mudou=ord.filter(i=>i!==n&&_ordemDe(ps[i],i)!==ordem[i]);
+  const tot={ num_paradas:n+1, coletas:(+r.coletas||_contarTipos(ps.filter(Boolean)).coleta)+1,
+    peso_total:Math.round(((+r.peso_total||0)+(+nova.peso||0))*10)/10,
+    km:Math.round(((+r.km||0)+(+op.desvio_km||0))*10)/10, tempo_min:(+r.tempo_min||0)+(+op.desvio_min||0),
+    ...(+nova.m3>0||+r.m3_total>0?{m3_total:Math.round(((+r.m3_total||0)+(+nova.m3||0))*1000)/1000}:{}) };
+  const reg={pedido:o.id, nf:String(o.nf), em:new Date().toISOString(), depois_de:op.depois_de>=0?String(ps[v.restIdx[op.depois_de]].nf):'',
+    desvio_min:+op.desvio_min||0, desvio_km:+op.desvio_km||0, chegada_min:+op.chegada_coleta_min||0};
+  const bt=box.querySelectorAll('button'); bt.forEach(b=>b.disabled=true);
+  try{
+    if(modoDemo){
+      ps[n]=nova; mudou.forEach(i=>{ ps[i].ordem=ordem[i]; }); Object.assign(r,tot); delete r.tracado;
+      (r.encaixes=r.encaixes||{})['e'+Date.now()]=reg;
+      atual.status='despachado'; atual.rota_atual=r.id;
+    } else {
+      const upd={}, base=TP('rotas_confirmadas/'+r.id);
+      upd[base+'/paradas/'+n]=nova;
+      mudou.forEach(i=>{ upd[base+'/paradas/'+i+'/ordem']=ordem[i]; });
+      Object.entries(tot).forEach(([kk,val])=>{ upd[base+'/'+kk]=val; });
+      upd[base+'/tracado']=null;   // a linha pelas ruas é medida de novo com a parada nova
+      upd[base+'/encaixes/e'+Date.now()]=reg;
+      if(linkVale){
+        const ent='entregador/'+r.token;
+        upd[ent+'/paradas/'+n]=_dadosEntregador({...r, paradas:[nova]}).paradas[0];
+        mudou.forEach(i=>{ upd[ent+'/paradas/'+i+'/ordem']=ordem[i]; });
+      }
+      upd[TP('pedidos_rota/'+o.id+'/status')]='despachado';
+      upd[TP('pedidos_rota/'+o.id+'/rota_atual')]=r.id;
+      await update(ref(db),upd);
+      if(_regPorId[o.id]) _regPorId[o.id]={..._regPorId[o.id],status:'despachado',rota_atual:r.id};
+    }
+  }catch(e){
+    bt.forEach(b=>b.disabled=false);
+    _toast('Não foi possível encaixar: '+(e&&e.message||'erro'));
+    return;
+  }
+  _encFeito={pid:o.id, rid:r.id, nf:String(o.nf), nome:_nomeRota(r), onde:_ondeEntra(v,op), chegada:op.chegada_coleta_min, comLink, linkVale};
+  _encSug=null;
+  box.className='ped-enc ok'; box.innerHTML=_htmlEncaixeFeito();
+  $id('ped-form').querySelectorAll('input,#ped-tipo button,#ped-buscar').forEach(el=>{ el.disabled=true; });
+  $id('ped-salvar').hidden=true; $id('ped-excluir').hidden=true; $id('ped-lixo').hidden=true;
+  if(contaDemo&&!modoDemo) setTimeout(_simularVeiculosDemo,300);
+  _atualizarTelasPedidos();
+  if($id('page-rotas')?.style.display==='block') renderRotasConfirmadas();
+}
+window.encaixarColeta=encaixarColeta;
+function _htmlEncaixeFeito(){
+  const f=_encFeito; if(!f) return '';
+  const link=f.linkVale?'O link do motorista já mostra a nova parada, na ordem.'
+    :f.comLink?'O link do motorista está encerrado: crie um novo em Rotas para ele ver a parada.'
+    :contaDemo||modoDemo?'Conta de demonstração: a tela de exemplo do motorista (em Rotas) já mostra a nova parada.':'Esta rota não tem link de motorista: avise ele da nova parada.';
+  return `<b>✓ Coleta encaixada na rota ${esc(f.nome)}.</b>
+    <div class="enc-l">${f.onde}. Chega na coleta ~${_hhmm(f.chegada)}.</div>
+    <div class="enc-l">${link}</div>
+    ${f.linkVale?`<button type="button" class="btn-wa" style="margin-top:8px" onclick="avisarMotoristaEncaixe()">Avisar o motorista pelo WhatsApp</button>`:''}`;
+}
+function avisarMotoristaEncaixe(){
+  const f=_encFeito, r=f&&_rotaPorId(f.rid); if(!r||!r.token) return;
+  const p=_arrParadas(r).find(x=>x&&_idDe(x)===f.pid)||{};
+  const end=[p.endereco,p.bairro,p.cidade].filter(Boolean).join(', ');
+  const msg=`Nova coleta na sua rota: NF ${f.nf}${p.dest&&p.dest!==p.cidade?' — '+p.dest:''}${end?'\n'+end:''}\n${_semHtml(f.onde)}. Já está no seu link, na ordem:\n${_linkMotorista(r.token)}`;
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank','noopener');
+}
+window.avisarMotoristaEncaixe=avisarMotoristaEncaixe;
+// Alerta e aviso de coleta nova enquanto tem veículo na rua
+function abrirColetasEncaixe(){
+  const l=_coletasParaEncaixe();
+  if(l.length===1){ abrirPedido(l[0].id,{encaixe:true}); return; }
+  setFiltroTipo('coleta'); irParaPagina('pedidos');
+  _toast('Abra a coleta e toque em “Ver quem pode buscar”.');
+}
+window.abrirColetasEncaixe=abrirColetasEncaixe;
+let _coletasVistas=null, _coletasFonte='';
+function _avisarColetasNovas(){
+  const ids=_coletasParaEncaixe().map(o=>o.id), fonte=(modoDemo?'exemplo:':'banco:')+(EID||'');
+  // primeira leitura (ou troca entre pedidos de exemplo e do banco): só anota o que já existe
+  if(!_coletasVistas||_coletasFonte!==fonte){ _coletasVistas=new Set(ids); _coletasFonte=fonte; return; }
+  const novas=ids.filter(id=>!_coletasVistas.has(id));
+  novas.forEach(id=>_coletasVistas.add(id));
+  if(novas.length&&_rotasNaRua().length) _mostrarAvisoColeta(allOrders.find(o=>o.id===novas[novas.length-1]), novas.length);
+}
+function _mostrarAvisoColeta(o,qtd){
+  if(!o) return;
+  let el=$id('aviso-coleta');
+  if(!el){ el=document.createElement('div'); el.id='aviso-coleta'; el.setAttribute('role','status'); document.body.appendChild(el); }
+  const n=_rotasNaRua().length, onde=[o.dest&&o.dest!==o.cidade?o.dest:'', o.cidade&&o.cidade!=='Sem cidade'?o.cidade:''].filter(Boolean).join(' · ');
+  el.innerHTML=`<button type="button" class="ac-x" aria-label="Fechar aviso">×</button>
+    <div class="ac-tit">📦 Nova coleta: NF ${esc(o.nf)}</div>
+    <div class="ac-txt">${esc(onde)}${+o.peso&&!o.semPeso?` · ${(+o.peso).toLocaleString('pt-BR')} kg`:''}${qtd>1?` (e mais ${qtd-1})`:''}. ${_plural(n,'veículo está','veículos estão')} na rua hoje.</div>
+    <div class="ac-act"><button type="button" class="btn-sm on">Ver quem pode buscar</button></div>`;
+  el.querySelector('.ac-x').onclick=fecharAvisoColeta;
+  el.querySelector('.btn-sm.on').onclick=()=>{ fecharAvisoColeta(); abrirPedido(o.id,{encaixe:true}); };
+  el.hidden=false;
+}
+function fecharAvisoColeta(){ const el=$id('aviso-coleta'); if(el) el.hidden=true; }
+window.fecharAvisoColeta=fecharAvisoColeta;
 async function copiarLinkMotorista(rid){
   const r=_rotaPorId(rid); if(!r||!r.token) return;
   const url=_linkMotorista(r.token);
@@ -7644,11 +7955,15 @@ window.criarLinkMotorista=criarLinkMotorista;
 let hodPorRota={}, _hodUnsub={}, _gpsUnsub={}, gpsPorRota={};
 function _mediana(a){ if(!a.length) return null; const s=a.slice().sort((x,y)=>x-y), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; }
 function _medirRota(r, horaDe){
-  const ps=r.paradas||[], razoes=[], feitas=[];
+  const ps=_arrParadas(r), razoes=[], feitas=[];
   let ant=null;
-  ps.forEach((p,i)=>{
-    const h=horaDe(i); if(!h) return;
-    feitas.push({i,h});
+  // na ordem de visita; a coleta encaixada no meio do dia não entra no tempo (a previsão das
+  // paradas seguintes não foi refeita), mas conta na ordem
+  _ordemIdx(r).filter(i=>ps[i]).forEach((i,pos)=>{
+    const p=ps[i], h=horaDe(i);
+    if(p.encaixe){ ant=null; if(h) feitas.push({i:pos,h}); return; }
+    if(!h) return;
+    feitas.push({i:pos,h});
     if(p.chegada_min==null){ ant=null; return; }
     if(ant){
       const real=(h-ant.h)/60000-SERVICO_MIN, plan=(p.chegada_min-ant.c)-SERVICO_MIN;
@@ -7856,8 +8171,9 @@ function _cliqueParadaRota(rid,idxs){
   const r=_rotaPorId(rid); if(!r) return;
   const ps=r.paradas||[], ok=idxs.filter(i=>ps[i]);
   if(!ok.length) return;
-  _mostrarParada(ok.length>1?`${ok.length} notas no mesmo ponto`:`Parada ${ok[0]+1}`,
-    [r.veiculo,r.motorista].filter(Boolean).join(' · '), ok.map(i=>_itemParada(ps[i],i+1,{rid,i})));
+  const vis=_ordemIdx(r).filter(i=>ps[i]), num=i=>vis.indexOf(i)+1;   // número na ordem de visita
+  _mostrarParada(ok.length>1?`${ok.length} notas no mesmo ponto`:`Parada ${num(ok[0])}`,
+    [r.veiculo,r.motorista].filter(Boolean).join(' · '), ok.map(i=>_itemParada(ps[i],num(i),{rid,i})));
 }
 // Pedidos ainda sem ponto exato (não aparecem no Mapa): lista para abrir e marcar o ponto.
 let _semPontoMapa=[];
@@ -8163,7 +8479,7 @@ function _corDaRota(idxOuId){
 function desenharMiniMapaRota(rota, elId, cor){
   const el = document.getElementById(elId);
   if(!el || !window.L) return;
-  const paradas = (rota.paradas||[]).filter(p=>p.lat && p.lng);
+  const paradas = _paradasVisita(rota).filter(p=>p&&p.lat && p.lng);   // na ordem de visita (coleta encaixada no meio do dia)
   if(!paradas.length){ el.innerHTML = '<div style="padding:22px;text-align:center;font-size:11.5px;color:var(--text3)">Esta rota não tem pontos no mapa.</div>'; return; }
 
   // limpa instância anterior (caso o Firebase re-render dispare)
@@ -8281,9 +8597,9 @@ function renderRotasConfirmadas(){
       ${_blocoRealizado(r,bx,ridSafe)}
       <div id="${mapId}" style="height:220px;border-radius:11px;border:1px solid var(--border);margin-bottom:12px;overflow:hidden;background:var(--s3)"></div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
-        ${paradas.map((p,i)=>{ const b=bx[i], col=_tipoDe(p)==='coleta';
+        ${_ordemIdx(r).filter(i=>paradas[i]).map((i,k)=>{ const p=paradas[i], b=bx[i], col=_tipoDe(p)==='coleta';   // na ordem de visita; baixa pelo número da parada
           const st=b?(b.status==='feito'?` ✓ ${col?'coletada':'entregue'} ${_horaTs(b.hora)}`:` ✗ ${esc(b.motivo||'não realizada')}`):'';
-          return `<span class="parada-chip${b?(b.status==='feito'?' ok':' nok'):''}"><b style="color:${b?'inherit':cor}">${i+1}.</b> ${col?'Coleta':'Entrega'} NF ${esc(p.nf)}${p.cidade?' · '+esc(p.cidade):''}${st}${b&&b.temFoto?` <button onclick="verFotoCanhoto('${ridSafe}',${i})">ver foto</button>`:''}</span>`; }).join('')}
+          return `<span class="parada-chip${b?(b.status==='feito'?' ok':' nok'):''}"><b style="color:${b?'inherit':cor}">${k+1}.</b> ${col?'Coleta':'Entrega'} NF ${esc(p.nf)}${p.encaixe?' (encaixada)':''}${p.cidade?' · '+esc(p.cidade):''}${st}${b&&b.temFoto?` <button onclick="verFotoCanhoto('${ridSafe}',${i})">ver foto</button>`:''}</span>`; }).join('')}
       </div>
       <div style="display:flex;gap:8px;border-top:1px solid var(--border);padding-top:12px">
         <button class="btn-toolbar" style="flex:1;justify-content:center;color:#a16207;border-color:rgba(161,98,7,.4)" onclick="devolverRotaD('${ridSafe}')">↩ Devolver ao sistema</button>
@@ -8770,7 +9086,7 @@ async function medirRotasRetas(ids){
   const aviso=t=>btns.forEach(b=>b.textContent=t);
   let ok=0, est=0, erro='';
   for(let i=0;i<lista.length;i++){
-    const r=lista[i], ps=_verLista(r.paradas).filter(Boolean);
+    const r=lista[i], pi=_ordemIdx(r).filter(k=>_arrParadas(r)[k]), ps=pi.map(k=>_arrParadas(r)[k]);   // na ordem de visita
     aviso(lista.length>1?`Medindo ${i+1} de ${lista.length}…`:'Medindo…');
     try{
       if(i) await new Promise(res=>setTimeout(res,1100));
@@ -8782,7 +9098,7 @@ async function medirRotasRetas(ids){
       const km=Math.round(+d.km*10)/10, min=Math.round(+d.mins||0), kmAntes=+r.km||0, minAntes=+r.tempo_min||0;
       const upd={km, tempo_min:min, fonte_dist:'OSRM', km_reta:kmAntes, medida_ruas_em:new Date().toISOString()};
       if(d.tracado) upd.tracado=d.tracado;
-      (d.chegada_min||[]).forEach((c,k)=>{ if(ps[k]&&Number.isFinite(+c)) upd['paradas/'+k+'/chegada_min']=+c; });
+      (d.chegada_min||[]).forEach((c,k)=>{ if(ps[k]&&Number.isFinite(+c)) upd['paradas/'+pi[k]+'/chegada_min']=+c; });
       // custo: as mesmas taxas da rota (R$/km e R$/hora do veículo dela), com o km e o tempo novos
       const c=r.custo;
       if(c&&Number.isFinite(+c.total)){
@@ -8936,7 +9252,7 @@ function abrirPlanoCargaD(idx){
 window.abrirPlanoCargaD=abrirPlanoCargaD;
 function abrirPlanoCargaRota(id){
   const r=(rotasFirebase&&rotasFirebase[id])||(rotasConfirmadasDemo||[]).find(x=>x.id===id); if(!r) return;
-  _abrirPlano(_verLista(r.paradas),{capM3:+r.cap_m3||0, bauM3:+r.bau_m3||0, capKg:+r.cap_kg||0, carroc:r.carroceria||'bau', tituloCurto:'Plano de carga',
+  _abrirPlano(_paradasVisita(r).filter(Boolean),{capM3:+r.cap_m3||0, bauM3:+r.bau_m3||0, capKg:+r.cap_kg||0, carroc:r.carroceria||'bau', tituloCurto:'Plano de carga',
     titulo:`${r.veiculo||'Veículo'}${r.placa&&!String(r.veiculo||'').includes(_placaFmt(r.placa))?' · '+_placaFmt(r.placa):''} · ${_dataBR(r.data)}${r.saida!=null?' saindo '+_hhmm(r.saida):''}`});
 }
 window.abrirPlanoCargaRota=abrirPlanoCargaRota;

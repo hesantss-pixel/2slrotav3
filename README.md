@@ -964,6 +964,44 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
+## Coleta no meio do dia: qual veículo na rua pode buscar (05/12/2026)
+
+Chegou uma coleta com os veículos já na rua. O sistema mostra quem pode buscar: os 3 com menos tempo a mais, com quanto sobra de espaço, a hora que chega na coleta e a nova hora de volta. O operador escolhe e a parada entra na rota e no link do motorista, na ordem certa. Nada é encaixado sozinho.
+
+**Onde aparece:**
+- No painel, em Alertas: "Coletas pendentes com veículo na rua". Clicar abre a coleta (uma só) ou Pedidos com o filtro em Coletas.
+- Aviso no canto da tela quando entra uma coleta nova (e-mail, API, planilha ou à mão) e há rota de hoje na rua. "Ver quem pode buscar" abre a coleta e já calcula.
+- Na ficha da coleta pendente: "N veículos na rua hoje · Ver quem pode buscar".
+
+**Quem entra no cálculo:** rotas confirmadas com a data de hoje, em rota. Para cada uma:
+- **Onde está:** localização do celular de até 20 min; senão a última parada com baixa; senão o centro de distribuição (na hora da saída, se ainda não saiu). A tela diz qual foi usada.
+- **O que está a bordo:** entregas sem baixa "feito" (a não realizada volta no baú) e coletas já feitas.
+- **O que falta:** as paradas sem baixa, na ordem de visita.
+- Rota com todas as baixas há mais de 1 h e sem localização fica de fora (já deve estar no CD).
+
+**No servidor (`backend/encaixe.py`, `POST /sugerir-coleta`):** para cada veículo, testa a coleta em cada posição do que falta (inserção mais barata). Confere o peso e o m³ a bordo em cada trecho, o horário da coleta (se agendada para hoje) e a jornada de 10 h. Entre as posições que servem, prefere a que não atrasa parada com horário marcado e depois a de menor tempo a mais. Devolve as 3 melhores e quantos ficaram de fora por falta de espaço, horário ou jornada. Até 40 veículos e 120 paradas por veículo. Não grava nada.
+
+**Ao encaixar (depois de confirmar):**
+- A coleta vai para o **fim** da lista de paradas da rota e do link do motorista. As baixas do motorista são gravadas pelo número da parada, então nenhuma parada muda de número.
+- O campo `ordem` diz a sequência de visita. Só as paradas que mudam de lugar ganham `ordem`; sem o campo, vale o número da parada (rotas antigas continuam iguais).
+- A parada leva `encaixe: true` e a chegada prevista. A rota soma paradas, coletas, kg, m³, km e tempo, guarda o registro em `encaixes` e apaga o traçado (é medido de novo).
+- O pedido passa a "despachado" nessa rota.
+- Se a rota ganhou baixa ou parada desde o cálculo, ou o cálculo tem mais de 10 min, nada é gravado e a tela pede para calcular de novo.
+- Depois aparece "Avisar o motorista pelo WhatsApp" com a NF, o endereço e o link.
+
+**Ordem de visita no resto do sistema:** página Rotas (lista e mapa), clique na parada do mapa, plano de carga, ocupação e "fora da ordem" dos relatórios, medir pelas ruas, veículo simulado e link de exemplo da conta de demonstração. No planejado × realizado, o trecho que passa pela coleta encaixada não conta no tempo (a previsão das paradas seguintes não é refeita).
+
+**Na tela do motorista:** a lista segue a ordem de visita e a coleta encaixada tem a etiqueta "Nova". Com a página aberta, a parada nova aparece sozinha, com o aviso "Nova parada na sua rota" e vibração.
+
+**Conta de demonstração:** o encaixe fica só na tela; a posição é a do veículo simulado.
+
+**Limites:**
+- A previsão de chegada das paradas seguintes não é refeita; só a da coleta nova.
+- A posição sem GPS é estimada pela última baixa.
+- Distância pelo OSRM público; se ele não responder, em linha reta (a tela avisa).
+
+Testes: `backend/tests/test_encaixe.py` (motor) e `tests/tela/t_encaixe.js` e `t_encaixe_demo.js` (tela, link do motorista e demonstração).
+
 ## Jornada de 10 horas (02/12/2026)
 
 A rota automática fecha a viagem em 10 horas: 8 h de jornada + 2 h extras, por pedido do Henrique. Não há campo nem opção na tela. Antes era 8 h; por algumas horas do mesmo dia ficou sem limite, mas aí um caminhão grande com pedidos pequenos saía com centenas de paradas numa rota só.
@@ -1711,7 +1749,7 @@ troque `BACKEND_URL` no `index.html`.
   O script sobe o servidor local na porta 8771 e roda tudo; `./rodar.sh t_demo` roda uma só.
   As suítes `t_hero` e `t_oferta` são da página de vendas: passe o caminho dela em
   `PAGINA_VENDAS=/caminho/p-ginadevendasv3 ./rodar.sh`, senão são puladas.
-  Hoje são 922 verificações em 33 suítes do sistema (19/11/2026). Nenhuma chama a internet: o Firebase é simulado
+  Hoje são 1688 verificações em 65 suítes do sistema (05/12/2026). Nenhuma chama a internet: o Firebase é simulado
   (`tests/tela/fakefb`), o Leaflet vem de `tests/tela/vendor` e ViaCEP/Nominatim/OSRM são cortados.
   `t_xss.js` é a trava de segurança: falha se alguém tirar o `esc()` de um texto que vem de fora.
   `t_tracado.js` confere o traçado pelas ruas: o decodificador contra uma resposta real do OSRM

@@ -84,6 +84,10 @@ label.foto input{font-size:14px;}
 .dados p{margin:4px 0 0;line-height:1.5;}
 .loc-sw{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:#fff;font:700 14px Inter,sans-serif;color:var(--navy);cursor:pointer;}
 .loc.on .loc-sw{background:var(--navy);color:#fff;border-color:var(--navy);}
+.nova{display:flex;align-items:center;gap:10px;background:#fff3df;border:1px solid var(--gold2,#e09c12);color:#5a3a03;border-radius:12px;padding:12px 14px;font-size:14.5px;font-weight:700;margin-bottom:14px;}
+.nova span{flex:1;}
+.nova button{height:40px;padding:0 16px;border-radius:10px;border:none;background:#0d1b2e;color:#fff;font:inherit;font-size:14px;cursor:pointer;}
+.chip.nova-c{background:#0d1b2e;border-color:#0d1b2e;color:#fff;font-weight:700;}
 .demo-aviso{background:#fff3df;border:1px solid #f6dca6;color:#7a4f05;border-radius:12px;padding:10px 12px;font-size:13.5px;font-weight:600;margin-bottom:14px;}
 .guardada{margin-top:8px;font-size:13px;font-weight:600;color:#8a5a06;}
 .offline{position:fixed;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));z-index:9;background:#8a5a06;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:600;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);}
@@ -119,7 +123,12 @@ const $ = (id) => document.getElementById(id);
 const app = $('app');
 const MOTIVOS = ['Cliente ausente', 'Endereço não encontrado', 'Recusado pelo cliente', 'Estabelecimento fechado', 'Mercadoria com avaria', 'Não deu tempo na rota', 'Outro'];
 
-let info = null, paradas = [], baixas = {}, aberto = null, renderPendente = false, rolou = false;
+let info = null, paradas = [], baixas = {}, aberto = null, renderPendente = false, rolou = false, novas = 0;
+// Ordem de visita: a coleta encaixada no meio do dia vem no fim da lista (as baixas são gravadas
+// pelo número da parada) com o campo "ordem" dizendo onde ela entra.
+const ordemDe = (i) => { const o = paradas[i] && paradas[i].ordem; return o != null && Number.isFinite(+o) ? +o : i; };
+const visita = () => paradas.map((_, i) => i).sort((a, b) => ordemDe(a) - ordemDe(b) || a - b);
+const emLista = (pv) => (Array.isArray(pv) ? pv : Object.keys(pv).sort((a, b) => a - b).map((k) => pv[k]));
 const enviando = {};
 let pendentes = {};        // baixas guardadas no celular que ainda não chegaram ao escritório (por parada)
 let semSinal = false;
@@ -415,7 +424,7 @@ async function iniciar() {
     info = i.val();
     const pv = p.val();
     if (!info || !pv) return erro('Rota não encontrada', 'Confira se o link está completo ou peça de novo ao escritório.');
-    paradas = Array.isArray(pv) ? pv : Object.keys(pv).sort((a, b) => a - b).map((k) => pv[k]);
+    paradas = emLista(pv);
     guardarRota();
   } catch (e) {
     // sem sinal: abre com a cópia guardada neste celular
@@ -426,6 +435,20 @@ async function iniciar() {
     info = g.info; paradas = g.paradas; baixas = g.baixas || {};
     semSinal = true; $('offline').hidden = false;
   }
+  // parada encaixada pelo escritório durante o dia: aparece sem precisar abrir o link de novo
+  onValue(ref(db, `entregador/${token}/paradas`), (s) => {
+    const pv = s.val();
+    if (!pv) return;
+    const nova = emLista(pv), antes = paradas.length;
+    if (nova.length < antes) return;   // a lista só cresce; menor que isso é leitura incompleta
+    paradas = nova;
+    guardarRota();
+    if (antes && nova.length > antes) {
+      novas += nova.length - antes;
+      try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {}
+    }
+    if (aberto) renderPendente = true; else render();
+  }, () => {});
   onValue(ref(db, `entregador/${token}/baixas`), (s) => {
     baixas = s.val() || {};
     guardarRota();
@@ -448,7 +471,7 @@ function render() {
   const n = paradas.length;
   const feitas = paradas.filter((_, i) => baixas[i] || pendentes[i]).length;
   if (!DEMO && n && feitas === n && watchId !== null) { if (watchId !== null) navigator.geolocation.clearWatch(watchId); watchId = null; soltarTela(); gravarLocal(prefLoc(), 0); locStatus = 'Rota concluída: localização desligada.'; }
-  const prox = paradas.findIndex((_, i) => !baixas[i] && !pendentes[i]);
+  const vis = visita(), prox = vis.find((i) => !baixas[i] && !pendentes[i]) ?? -1;
   const quando = [info.data ? dataBR(info.data) : '', info.saida != null ? 'saída ' + hhmm(info.saida) : '', info.deposito?.nome ? 'de ' + info.deposito.nome : ''].filter(Boolean).join(' · ');
   app.innerHTML = `
     <section class="resumo" aria-label="Resumo da rota">
@@ -457,14 +480,15 @@ function render() {
       <div class="r-prog"><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${feitas}"><i style="width:${n ? (feitas / n) * 100 : 0}%"></i></div><b>${feitas} de ${n}</b></div>
     </section>
     ${DEMO ? `<div class="demo-aviso">${EMBUTIDO ? 'Rota de exemplo: marque uma parada e veja o painel do escritório mudar. Nada sai deste navegador.' : 'Rota de exemplo: as baixas ficam só neste aparelho e não vão para nenhum escritório.'}</div>` : cardLocalizacao()}
+    ${novas ? `<div class="nova" role="alert"><span>🔔 ${novas === 1 ? 'Nova parada na sua rota' : novas + ' paradas novas na sua rota'}. Já está na lista, na ordem.</span><button type="button" data-acao="ok-nova">Ok</button></div>` : ''}
     ${n && feitas === n ? '<div class="fim">✅ Todas as paradas têm baixa. Pode voltar ao centro de distribuição.</div>' : ''}
-    <ol class="lista">${paradas.map((p, i) => card(p, i, i === prox)).join('')}</ol>
+    <ol class="lista">${vis.map((i, k) => card(paradas[i], i, i === prox, k)).join('')}</ol>
     <p class="rodape">Ao dar baixa, o celular pode pedir sua localização: ela fica guardada junto com a baixa.<br>Dúvidas sobre a rota: fale com o escritório.</p>`;
-  if (!rolou && prox > 0) { rolou = true; setTimeout(() => rolarAte($('p-' + prox), 'center'), 60); }
+  if (!rolou && prox >= 0 && vis.indexOf(prox) > 0) { rolou = true; setTimeout(() => rolarAte($('p-' + prox), 'center'), 60); }
   if (DEMO) estadoParaSite();
 }
 
-function card(p, i, prox) {
+function card(p, i, prox, k = i) {
   const guardada = pendentes[i] && !DEMO ? pendentes[i] : null;
   const b = guardada ? { ...guardada.baixa, temFoto: !!guardada.foto } : baixas[i], col = p.tipo === 'coleta', verbo = col ? 'Coletado' : 'Entregue';
   const cls = ['parada', b ? (b.status === 'feito' ? 'ok' : 'nok') : '', prox ? 'prox' : ''].filter(Boolean).join(' ');
@@ -487,10 +511,10 @@ function card(p, i, prox) {
   if (guardada && semSinal) corpo += '<div class="guardada">Guardada no celular. Vai para o escritório quando o sinal voltar.</div>';
   else if (enviando[i] || guardada) corpo += '<div class="enviando">Enviando…</div>';
   return `<li class="${cls}" id="p-${i}">
-    <div class="p-top"><span class="num">${i + 1}</span><span class="tag ${col ? 'c' : 'e'}">${col ? 'Coleta' : 'Entrega'}</span><span class="nf">NF ${esc(p.nf)}</span>${prox ? '<span class="prox-lbl">PRÓXIMA</span>' : ''}</div>
+    <div class="p-top"><span class="num">${k + 1}</span><span class="tag ${col ? 'c' : 'e'}">${col ? 'Coleta' : 'Entrega'}</span><span class="nf">NF ${esc(p.nf)}</span>${prox ? '<span class="prox-lbl">PRÓXIMA</span>' : ''}</div>
     <div class="dest">${esc(p.dest || p.cidade || '')}</div>
     <div class="end">${esc(endereco(p))}</div>
-    <div class="meta">${p.peso ? esc(Number(p.peso).toLocaleString('pt-BR')) + ' kg' : ''}${p.itens ? ' · ' + esc(p.itens) + ' vol.' : ''}${cheg}${jan}${pg}</div>
+    <div class="meta">${p.encaixe ? '<span class="chip nova-c">Nova</span>' : ''}${p.peso ? esc(Number(p.peso).toLocaleString('pt-BR')) + ' kg' : ''}${p.itens ? ' · ' + esc(p.itens) + ' vol.' : ''}${cheg}${jan}${pg}</div>
     ${corpo}</li>`;
 }
 
@@ -523,6 +547,7 @@ document.addEventListener('click', (e) => {
   else if (acao === 'nao') abrir(i, 'nao');
   else if (acao === 'corrigir') abrir(i, (pendentes[i]?.baixa || baixas[i])?.status === 'nao_feito' ? 'nao' : 'feito');
   else if (acao === 'cancelar') { aberto = null; render(); }
+  else if (acao === 'ok-nova') { novas = 0; render(); }
   else if (acao === 'loc') { if (watchId !== null) desligarLocalizacao(); else ligarLocalizacao(); }
 });
 
