@@ -970,8 +970,9 @@ Teste: `tests/tela/t_cabe_veiculo.js`.
 - O texto fica em `legal/fonte/*.md` e os dados da empresa em `legal/empresa.json` (razão social, CNPJ, endereço, e-mail, encarregado, horário do suporte, onde ficam os servidores).
 - `python3 ferramentas/legal/gerar.py` gera `legal/<doc>.html`, `legal/index.html` e `legal/versoes.json` (versão e hash SHA-256 de cada página).
 - Com `"provisorio": true` em `empresa.json`, as páginas mostram "Rascunho" e o sistema **não pede aceite** nem mostra o aviso ao motorista.
-- **Para pôr em vigor:** preencha a empresa nova em `empresa.json`, troque `"provisorio"` para `false`, ponha a data em `"VIGENCIA"` (AAAA-MM-DD) e gere de novo. Fora do rascunho, cada versão fica guardada em `legal/v/`. Se o texto mudar sem aumentar a `versao` no cabeçalho do `.md`, o gerador para com erro, porque o aceite precisa apontar para um texto fixo.
-- Antes de pôr em vigor, **publique as regras novas do banco** (`firebase/database.rules.json`: nós `aceites`, `registros_acesso`, `empresas/<eid>/aceite_contrato` e `entregador/<token>/ciencia`). Sem elas, o aceite é recusado e o sistema deixa entrar sem pedir.
+- **Em vigor desde 09/12/2026** (versão 1.0), com os dados do MEI atual (68.080.201 HENRIQUE G. S., CNPJ 68.080.201/0001-80, Guarulhos/SP). Cada versão fica guardada em `legal/v/`. Se o texto mudar sem aumentar a `versao` no cabeçalho do `.md`, o gerador para com erro, porque o aceite precisa apontar para um texto fixo.
+- **Quando a empresa nova (SLU) tiver CNPJ:** troque razão social, CNPJ e endereço em `empresa.json`, aumente a `versao` dos documentos (por exemplo, 1.1), ponha a nova `"VIGENCIA"` e gere de novo. O aceite aparece de novo para todos, com o contratante novo.
+- **Publique as regras novas do banco** (`firebase/database.rules.json`: nós `aceites`, `registros_acesso`, `empresas/<eid>/aceite_contrato` e `entregador/<token>/ciencia`). Sem elas, o aceite é recusado e o sistema deixa entrar sem pedir.
 
 **Aceite no sistema** (tela antes do painel, só com documentos em vigor):
 - **Contrato:** aceito uma vez por empresa, por quem responde por ela. Grava `empresas/<eid>/aceite_contrato/<versão>` e `aceites/<uid>/contrato_<versão>`.

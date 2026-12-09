@@ -1,47 +1,47 @@
 {
- "provisorio": true,
- "vigencia": null,
+ "provisorio": false,
+ "vigencia": "2026-12-09",
  "docs": {
   "contrato": {
    "titulo": "Contrato de Licença de Uso do ROTAV3",
    "versao": "1.0",
    "arquivo": "contrato.html",
-   "hash": "850b03093bc63273c1612d47478e608469bad67b478d7f74e1ee20cdadfb770b",
+   "hash": "b054df1a085ae8215483a8577fbec9d6ffbce210310b24136d6e961f560b7867",
    "aceite": true
   },
   "usuario": {
    "titulo": "Termo de Uso para Usuários do ROTAV3",
    "versao": "1.0",
    "arquivo": "usuario.html",
-   "hash": "b6212fd1e3626a7e9329950041dc7e37a017dbc06c42bf286b1d0c355ad590f1",
+   "hash": "475640c57eff4d577244a54919cb8cd296455a9f1d5f74f6b74a0b2cd563069b",
    "aceite": true
   },
   "privacidade": {
    "titulo": "Aviso de Privacidade do Sistema ROTAV3",
    "versao": "1.0",
    "arquivo": "privacidade.html",
-   "hash": "bfbf02d7cf65be07ff7e97a84c97e1ef844c3212ea47a09fad9b85d28af9cdb0",
+   "hash": "a0df0c0a7e6565df8266d457ebbb2e1b016b7e06dcff3ad8db6f1eff75f70ddd",
    "aceite": false
   },
   "suboperadores": {
    "titulo": "Suboperadores do ROTAV3",
    "versao": "1.0",
    "arquivo": "suboperadores.html",
-   "hash": "1f67707201c3d5e8c4bce08243c15e47696bf5ebb266a30634f7e8cc8b0b49d8",
+   "hash": "b4f43346c8bd358014b784651311d1f01b7ad3c5fc948193a109fe556037f480",
    "aceite": false
   },
   "motorista": {
    "titulo": "Aviso ao Motorista",
    "versao": "1.0",
    "arquivo": "motorista.html",
-   "hash": "a161957f0dc9d3b374a638947e475f491808c6086d388e2c9163f939e04cf978",
+   "hash": "316ed68e678dbad61a661886d6d8b4f8349a779616d9d6e75e40c41dac914209",
    "aceite": false
   },
   "piloto": {
    "titulo": "Termo do Piloto Cliente Fundador",
    "versao": "1.0",
    "arquivo": "piloto.html",
-   "hash": "295c14698a2b3014f218f242d15b882f90d34e0203b3c73f5c753bed8644009d",
+   "hash": "8a16e662b58a422f2fe2b350ddebd40949885515713988d5b4d28ca7577df1cc",
    "aceite": false
   }
  }
