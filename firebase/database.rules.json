@@ -105,6 +105,13 @@
       "$token": {
         ".read": "($token.length >= 20 && data.child('expira').val() > now) || (auth != null && root.child('acesso').child(auth.uid).val() === true && data.child('eid').val() === root.child('membros').child(auth.uid).val())",
         ".write": "auth != null && root.child('acesso').child(auth.uid).val() === true && root.child('membros').child(auth.uid).exists() && (!data.exists() || data.child('eid').val() === root.child('membros').child(auth.uid).val()) && newData.child('eid').val() === root.child('membros').child(auth.uid).val()",
+        "ciencia": {
+          ".write": "root.child('entregador').child($token).child('expira').val() > now && !data.exists()",
+          ".validate": "newData.hasChildren(['versao', 'em'])",
+          "versao": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "em": { ".validate": "newData.val() === now" },
+          "$outro": { ".validate": false }
+        },
         "baixas": {
           "$i": {
             ".write": "root.child('entregador').child($token).child('expira').val() > now && root.child('entregador').child($token).child('paradas').child($i).exists()",
@@ -239,11 +246,47 @@
         ".validate": "newData.isString() && newData.val().length <= 60"
       }
     },
+    "aceites": {
+      ".read": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$reg": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && $reg.matches(/^(usuario|contrato)_[0-9A-Za-z-]{1,20}$/)",
+          ".validate": "newData.hasChildren(['doc', 'versao', 'hash', 'em']) && $reg.beginsWith(newData.child('doc').val() + '_')",
+          "doc": { ".validate": "newData.val() === 'usuario' || newData.val() === 'contrato'" },
+          "versao": { ".validate": "newData.isString() && newData.val().length <= 20" },
+          "hash": { ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{64}$/)" },
+          "em": { ".validate": "newData.val() === now" },
+          "ua": { ".validate": "newData.isString() && newData.val().length <= 300" },
+          "eid": { ".validate": "newData.isString() && newData.val().length <= 80" },
+          "empresa": { ".validate": "newData.isString() && newData.val().length <= 120" },
+          "responsavel": { ".validate": "newData.isBoolean()" },
+          "$outro": { ".validate": false }
+        }
+      }
+    },
+    "registros_acesso": {
+      ".read": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
+      ".write": false
+    },
     "empresas": {
       ".read": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
       ".write": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
       "$eid": {
         ".read": "auth != null && ((root.child('acesso').child(auth.uid).val() === true && root.child('membros').child(auth.uid).val() === $eid) || ($eid === 'demo_' + auth.uid && root.child('acesso').child(auth.uid).val() === 'demo' && root.child('demos').child(auth.uid).child('expira').val() > now))",
+        "aceite_contrato": {
+          "$v": {
+            ".write": "auth != null && root.child('acesso').child(auth.uid).val() === true && root.child('membros').child(auth.uid).val() === $eid && !data.exists()",
+            ".validate": "newData.hasChildren(['uid', 'versao', 'hash', 'em', 'registro']) && newData.child('uid').val() === auth.uid",
+            "uid": { ".validate": "newData.isString()" },
+            "email": { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "versao": { ".validate": "newData.isString() && newData.val().length <= 20" },
+            "hash": { ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{64}$/)" },
+            "em": { ".validate": "newData.val() === now" },
+            "registro": { ".validate": "newData.isString() && newData.val().matches(/^contrato_[0-9A-Za-z-]{1,20}$/)" },
+            "$outro": { ".validate": false }
+          }
+        },
         "pedidos_rota": {
           ".write": "auth != null && ((root.child('acesso').child(auth.uid).val() === true && root.child('membros').child(auth.uid).val() === $eid) || ($eid === 'demo_' + auth.uid && root.child('acesso').child(auth.uid).val() === 'demo' && root.child('demos').child(auth.uid).child('expira').val() > now))"
         },

@@ -1,0 +1,19 @@
+{
+  "_leia": "Dados que entram em todos os documentos. Troque aqui quando a empresa nova (SLU) tiver CNPJ e rode: python3 ferramentas/legal/gerar.py. Enquanto 'provisorio' for true, as páginas mostram um aviso de rascunho e o sistema NÃO pede aceite.",
+  "provisorio": true,
+  "NOME": "ROTAV3 Systems",
+  "RAZAO_SOCIAL": "[razão social da empresa — preencher quando o CNPJ novo sair]",
+  "CNPJ": "[CNPJ — preencher]",
+  "ENDERECO": "[endereço da sede, como aparece no CNPJ — preencher]",
+  "EMAIL": "rotav3systemy@gmail.com",
+  "WHATSAPP": "(11) 91850-6103",
+  "SITE": "www.rotav3.com.br",
+  "SISTEMA": "app.rotav3.com.br",
+  "FORO": "Guarulhos/SP",
+  "ENCARREGADO": "Henrique Guimarães dos Santos",
+  "SUPORTE_HORARIO": "de segunda a sexta, das 9h às 18h (horário de Brasília), exceto feriados nacionais",
+  "RAILWAY_LOCAL": "Estados Unidos",
+  "OSRM_LOCAL": "Estados Unidos ou Alemanha, conforme o servidor de rotas em uso",
+  "LINK_DIAS": "7",
+  "VIGENCIA": "a definir na publicação"
+}

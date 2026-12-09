@@ -175,7 +175,7 @@ class TesteRotasProtegidas(unittest.TestCase):
         # ruas, localiza endereço (Google, com limite por dia), conversa com a IA e pede
         # sugestão de veículo para encaixar coleta (05/12/2026): nenhuma grava o banco
         self.assertEqual(sorted(demo), sorted(["solve", "avaliar", "tracado", "km_rastro_rota", "geocode", "chat",
-                                               "sugerir_coleta"]))
+                                               "sugerir_coleta", "registrar"]))
         # entrada automática: a tela (login com empresa) gera a chave; os sistemas entram com a chave
         self.assertEqual(sorted(empresa), sorted(["integracao", "integracao_gerar"]))
         self.assertEqual(sorted(chave), sorted(["entrada_xml", "entrada_pedidos"]))

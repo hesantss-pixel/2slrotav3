@@ -37,6 +37,7 @@ import auth_firebase
 import vrp_solver
 import km_rastro
 import encaixe
+import registros
 import entrada
 import entrada_email
 import geocode_google
@@ -673,6 +674,37 @@ def sugerir_coleta(body: SugerirColetaRequest, quem: tuple = Depends(exigir_logi
         return encaixe.sugerir(body.coleta, body.veiculos, body.fator_tempo)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+
+
+class RegistroRequest(BaseModel):
+    model_config = {"extra": "ignore"}
+    tipo:   str
+    chaves: list[str] = Field(default_factory=list, max_length=4)
+
+
+@app.post("/registro")
+def registrar(body: RegistroRequest, request: Request, quem: tuple = Depends(exigir_login_ou_demo)):
+    """Registro de acesso (Marco Civil, art. 15: guardado 6 meses) e IP do aceite do contrato
+    e do termo. A tela chama ao entrar e ao aceitar; grava com o segredo do servidor, em nós
+    que a tela não lê nem grava (o aceite em si é gravado pela tela, com a hora do servidor)."""
+    uid, papel = quem
+    _limite_demo(quem, "registro", 120)
+    _limite_conta(quem, "registro", 120)
+    if not BANCO.ligado():
+        raise HTTPException(status_code=503, detail="Registro indisponível agora.")
+    ip, xff = registros.ip_da_requisicao(dict(request.headers), request.client.host if request.client else "")
+    ua = request.headers.get("user-agent", "")
+    try:
+        if body.tipo == "acesso":
+            registros.registrar_acesso(BANCO, uid, papel, ip, xff, ua)
+            return {"ok": True}
+        if body.tipo == "aceite":
+            return {"ok": True, "registrados": registros.completar_aceites(BANCO, uid, body.chaves, ip, xff, ua)}
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except entrada.ErroBanco:
+        raise HTTPException(status_code=503, detail="Registro indisponível agora.")
+    raise HTTPException(status_code=422, detail="Tipo de registro desconhecido.")
 
 
 @app.post("/km-rastro")

@@ -1,0 +1,48 @@
+{
+ "provisorio": true,
+ "vigencia": null,
+ "docs": {
+  "contrato": {
+   "titulo": "Contrato de Licença de Uso do ROTAV3",
+   "versao": "1.0",
+   "arquivo": "contrato.html",
+   "hash": "850b03093bc63273c1612d47478e608469bad67b478d7f74e1ee20cdadfb770b",
+   "aceite": true
+  },
+  "usuario": {
+   "titulo": "Termo de Uso para Usuários do ROTAV3",
+   "versao": "1.0",
+   "arquivo": "usuario.html",
+   "hash": "b6212fd1e3626a7e9329950041dc7e37a017dbc06c42bf286b1d0c355ad590f1",
+   "aceite": true
+  },
+  "privacidade": {
+   "titulo": "Aviso de Privacidade do Sistema ROTAV3",
+   "versao": "1.0",
+   "arquivo": "privacidade.html",
+   "hash": "bfbf02d7cf65be07ff7e97a84c97e1ef844c3212ea47a09fad9b85d28af9cdb0",
+   "aceite": false
+  },
+  "suboperadores": {
+   "titulo": "Suboperadores do ROTAV3",
+   "versao": "1.0",
+   "arquivo": "suboperadores.html",
+   "hash": "1f67707201c3d5e8c4bce08243c15e47696bf5ebb266a30634f7e8cc8b0b49d8",
+   "aceite": false
+  },
+  "motorista": {
+   "titulo": "Aviso ao Motorista",
+   "versao": "1.0",
+   "arquivo": "motorista.html",
+   "hash": "a161957f0dc9d3b374a638947e475f491808c6086d388e2c9163f939e04cf978",
+   "aceite": false
+  },
+  "piloto": {
+   "titulo": "Termo do Piloto Cliente Fundador",
+   "versao": "1.0",
+   "arquivo": "piloto.html",
+   "hash": "295c14698a2b3014f218f242d15b882f90d34e0203b3c73f5c753bed8644009d",
+   "aceite": false
+  }
+ }
+}

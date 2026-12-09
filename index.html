@@ -601,6 +601,18 @@ body:not(.autorizado)>.sidebar,body:not(.autorizado)>.main,body:not(.autorizado)
 .par-baixa.nok{background:#fdecec;color:#b91c1c;}
 .par-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
 @media(max-width:520px){.dup{grid-template-columns:1fr;}}
+.aceite-card{max-width:600px;}
+.aceite-card .ac-op{display:flex;flex-direction:column;gap:8px;margin-top:16px;border:0;padding:0;}
+.aceite-card .ac-op legend{font-size:14px;font-weight:700;color:var(--navy);margin-bottom:6px;}
+.aceite-card .ac-op label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border2);border-radius:10px;font-size:14px;line-height:1.45;color:var(--text);cursor:pointer;}
+.aceite-card .ac-op input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--navy);}
+.aceite-card .ac-docs{margin-top:14px;font-size:14px;line-height:1.7;}
+.aceite-card .ac-docs a{color:#1f4f8f;font-weight:600;}
+.aceite-card .ac-check{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:12px 14px;background:#f6f8fb;border-radius:10px;font-size:14px;line-height:1.5;color:var(--text);cursor:pointer;}
+.aceite-card .ac-check input{margin-top:3px;width:20px;height:20px;flex:none;accent-color:var(--navy);}
+.aceite-card .ac-nota{font-size:12.5px;color:var(--text3);margin-top:12px;line-height:1.5;}
+.aceite-card .ac-aviso{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff3df;border:1px solid #f6dca6;color:#7a4f05;font-size:13.5px;line-height:1.5;}
+.aceite-card .auth-btn:disabled{cursor:not-allowed;}
 .faixa-demo{display:flex;align-items:center;justify-content:center;gap:6px 12px;flex-wrap:wrap;padding:9px 16px;background:#fff3df;border-bottom:1px solid #f6dca6;color:#7a4f05;font-size:13px;font-weight:600;text-align:center;}
 .faixa-demo a,.faixa-demo button.lk{color:var(--navy);font-weight:800;}
 .faixa-demo button.lk{background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer;}
@@ -1070,6 +1082,26 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
   </div>
 </div>
 
+<div class="auth-screen" id="aceite-screen" hidden>
+  <form class="auth-card auth-card--single aceite-card" id="aceite-form" novalidate>
+    <img class="auth-logo-sm" src="assets/logo-rotav3-escuro.png" alt="ROTAV3 Systems" width="150" height="36">
+    <h2 id="ac-tit">Antes de continuar</h2>
+    <p id="ac-p"></p>
+    <fieldset class="ac-op" id="ac-op" hidden>
+      <legend>Quem está aceitando?</legend>
+      <label><input type="radio" name="ac-resp" value="sim"><span><b>Sou o responsável pela empresa</b>: dono, sócio ou autorizado a contratar.</span></label>
+      <label><input type="radio" name="ac-resp" value="nao"><span><b>Não sou o responsável.</b> Quero só aceitar o termo de usuário e usar o sistema.</span></label>
+    </fieldset>
+    <div class="ac-docs" id="ac-docs"></div>
+    <label class="ac-check" id="ac-check-l" hidden><input type="checkbox" id="ac-check"><span id="ac-check-t"></span></label>
+    <div class="ac-aviso" id="ac-aviso" hidden></div>
+    <div class="auth-msg" id="ac-msg" role="alert" aria-live="polite"></div>
+    <button type="submit" class="auth-btn" id="ac-btn" disabled>Aceitar e entrar</button>
+    <button type="button" class="auth-link" id="ac-sair">Sair</button>
+    <p class="ac-nota">Ao aceitar, guardamos a versão dos documentos, a data e a hora, o navegador e o endereço de internet (IP), como prova do aceite.</p>
+  </form>
+</div>
+
 <aside class="sidebar">
   <div class="sb-logo"><img src="assets/logo-rotav3-escuro.png" alt="ROTAV3 Systems" width="152" height="37"></div>
   <nav class="sb-nav" id="sb-nav">
@@ -1134,6 +1166,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
   </div>
 
   <div class="faixa-demo" id="faixa-demo" hidden></div>
+  <div class="faixa-demo" id="faixa-contrato" role="status" hidden></div>
 
   <!-- ── PÁGINA: DASHBOARD ── -->
   <div class="page" id="page-dashboard">
@@ -1780,7 +1813,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
 <script>if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}</script>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
-import { getDatabase, ref, onValue, set, update, get } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+import { getDatabase, ref, onValue, set, update, get, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence, inMemoryPersistence, createUserWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -1806,10 +1839,11 @@ setPersistence(auth, browserLocalPersistence).catch(()=>{});
 
 // ── Entrada: carregando → login → acesso liberado? → sistema ─────────────
 const $id = (id)=>document.getElementById(id);
-function mostrarTela(qual){ // 'boot' | 'login' | 'pendente' | 'app'
+function mostrarTela(qual){ // 'boot' | 'login' | 'pendente' | 'aceite' | 'app'
   $id('boot').hidden = qual!=='boot';
   $id('auth-screen').hidden = qual!=='login';
   $id('pending-screen').hidden = qual!=='pendente';
+  $id('aceite-screen').hidden = qual!=='aceite';
   document.body.classList.toggle('autorizado', qual==='app');
 }
 const MSG_AUTH = {
@@ -1909,12 +1943,154 @@ async function verificarEEntrar(user){
   EID = await resolverEmpresa(user,papel);
   if(EID===false){ EID=null; telaPendente(user,'sem_empresa'); return; }
   if(ehAdmin && EID) await _migrarPrincipal();
+  // contrato e termo de uso: aceite registrado antes de entrar (o administrador não aceita)
+  _legal=await _legalVersoes();
+  _nomeEmpresa='';
+  if(EID&&!contaDemo){ try{ _nomeEmpresa=String((await get(ref(db,'empresas/'+EID+'/info/nome'))).val()||''); }catch(e){} }
+  if(!ehAdmin){
+    let pend=await _aceitePendente(user);
+    if(pend&&pend.tela){
+      if(!(await _telaAceite(user,pend))) return;
+      pend=await _aceitePendente(user);   // o que ficou pendente (ex.: contrato de quem não responde pela empresa)
+    }
+    _faixaContrato(pend);
+  }
   $id('sb-acessos').hidden=!ehAdmin;
   mostrarTela('app');
+  _registrarAcesso();
   if(!appIniciado){ appIniciado=true; if(contaDemo) iniciarAppDemo(); else iniciarApp(); }
   _vigiarPrazo(user);
 }
 onAuthStateChanged(auth, verificarEEntrar);
+// ══════════════════════════════════════════════════════════════════════════
+// CONTRATO E TERMO DE USO (09/12/2026)
+// ══════════════════════════════════════════════════════════════════════════
+// legal/versoes.json (gerado por ferramentas/legal/gerar.py) diz a versão e o hash de cada
+// documento. Enquanto estiver como rascunho ("provisorio"), nada é pedido.
+// - Cada usuário aceita o Termo de Uso (aceites/<uid>/usuario_<versão>).
+// - Quem responde pela empresa aceita o Contrato em nome dela
+//   (aceites/<uid>/contrato_<versão> + empresas/<eid>/aceite_contrato/<versão>).
+// A hora é a do servidor (as regras do banco conferem) e o IP é completado pelo servidor de
+// rotas (/registro), que o navegador não sabe o próprio IP.
+let _legal=null, _nomeEmpresa='';
+const _vk=v=>String(v||'').replace(/[^0-9A-Za-z]/g,'-').slice(0,20);
+async function _legalVersoes(){
+  try{
+    const r=await fetch('legal/versoes.json',{cache:'no-cache'});
+    if(!r.ok) return null;
+    const j=await r.json();
+    return j&&!j.provisorio&&j.docs&&j.docs.usuario ? j : null;
+  }catch(e){ return null; }
+}
+async function _aceitePendente(user){
+  const L=_legal;
+  if(!L) return null;
+  const uv=L.docs.usuario, cv=contaDemo?null:L.docs.contrato;
+  let meu;
+  try{ meu=(await get(ref(db,'aceites/'+user.uid))).val()||{}; }
+  catch(e){ return null; }   // regras do banco ainda sem o nó de aceites: não trava a entrada
+  const regU=meu['usuario_'+_vk(uv.versao)];
+  let contratoOk=true;
+  const nomeEmp=_nomeEmpresa;
+  if(cv&&EID){
+    try{ contratoOk=!!(await get(ref(db,'empresas/'+EID+'/aceite_contrato/'+_vk(cv.versao)))).val(); }
+    catch(e){ contratoOk=true; }
+  }
+  if(regU&&contratoOk) return null;
+  // quem já disse que não responde pela empresa entra e vê só a faixa (não é perguntado de novo)
+  const disseNao=!!regU&&regU.responsavel===false;
+  return { uv, cv, usuarioOk:!!regU, contratoOk, nomeEmp, tela: !regU || (!contratoOk&&!disseNao) };
+}
+function _telaAceite(user,pend){
+  return new Promise(resolve=>{
+    const { uv, cv, usuarioOk, contratoOk } = pend;
+    const emp=pend.nomeEmp||'sua empresa', pedeContrato=!contratoOk&&!!cv;
+    const form=$id('aceite-form'), chk=$id('ac-check'), btn=$id('ac-btn'), msg=$id('ac-msg');
+    const doc=(d,t)=>`<a href="legal/${esc(d.arquivo)}" target="_blank" rel="noopener">${esc(t)}</a> <small>(versão ${esc(d.versao)})</small>`;
+    const priv=_legal.docs.privacidade;
+    let resp=null;
+    $id('ac-tit').textContent=pedeContrato?'Contrato do ROTAV3':'Termo de uso do ROTAV3';
+    $id('ac-p').innerHTML=pedeContrato
+      ? `Para usar o ROTAV3, <b>${esc(emp)}</b> precisa aceitar o contrato de uso. Quem aceita declara que pode contratar em nome da empresa.`
+      : contaDemo ? 'Esta é uma conta de demonstração, com dados fictícios. Leia e aceite o termo de uso para continuar.'
+      : 'Leia e aceite o termo de uso para continuar.';
+    $id('ac-op').hidden=!pedeContrato;
+    form.querySelectorAll('input[name="ac-resp"]').forEach(r=>{ r.checked=false; });
+    const montar=()=>{
+      const comContrato=pedeContrato&&resp==='sim';
+      const docs=[ ...(comContrato?[doc(cv,'Contrato de Licença de Uso, com o Acordo de Tratamento de Dados')]:[]),
+        ...(usuarioOk?[]:[doc(uv,'Termo de Uso para Usuários')]), ...(priv?[doc(priv,'Aviso de Privacidade')]:[]) ];
+      $id('ac-docs').innerHTML=(pedeContrato&&!resp)?'':docs.join('<br>');
+      const texto = comContrato
+        ? `Li e aceito, em nome de <b>${esc(emp)}</b>, o Contrato de Licença de Uso do ROTAV3 (com o Acordo de Tratamento de Dados)${usuarioOk?'':' e, como usuário, o Termo de Uso'}.`
+        : usuarioOk ? '' : 'Li e aceito o Termo de Uso para Usuários do ROTAV3.';
+      const precisaMarcar=!!texto&&!(pedeContrato&&!resp);
+      $id('ac-check-l').hidden=!precisaMarcar;
+      $id('ac-check-t').innerHTML=texto;
+      chk.checked=false;
+      const av=$id('ac-aviso');
+      av.hidden=!(pedeContrato&&resp==='nao');
+      av.textContent=`O contrato de ${emp} continua pendente. Avise quem responde pela empresa para entrar no ROTAV3 e aceitar.`;
+      btn.textContent=precisaMarcar?'Aceitar e entrar':'Entrar';
+      btn.disabled=(pedeContrato&&!resp)||(precisaMarcar&&!chk.checked);
+    };
+    form.querySelectorAll('input[name="ac-resp"]').forEach(r=>{ r.onchange=()=>{ resp=r.value; montar(); }; });
+    chk.onchange=()=>{ btn.disabled=!chk.checked; };
+    msg.textContent=''; msg.className='auth-msg';
+    montar();
+    mostrarTela('aceite');
+    $id('ac-sair').onclick=()=>{ form.onsubmit=null; resolve(false); signOut(auth).catch(()=>{}); };
+    form.onsubmit=async(ev)=>{
+      ev.preventDefault();
+      if(btn.disabled) return;
+      const upd={}, em=serverTimestamp(), ua=String(navigator.userAgent||'').slice(0,300), chaves=[];
+      if(!usuarioOk){
+        const k='usuario_'+_vk(uv.versao);
+        upd['aceites/'+user.uid+'/'+k]={doc:'usuario',versao:String(uv.versao),hash:uv.hash,em,ua,eid:String(EID||''),
+          ...(pedeContrato?{responsavel:resp==='sim'}:{})};
+        chaves.push(k);
+      }
+      if(pedeContrato&&resp==='sim'){
+        const k='contrato_'+_vk(cv.versao);
+        upd['aceites/'+user.uid+'/'+k]={doc:'contrato',versao:String(cv.versao),hash:cv.hash,em,ua,eid:String(EID),empresa:emp.slice(0,120)};
+        upd['empresas/'+EID+'/aceite_contrato/'+_vk(cv.versao)]={uid:user.uid,email:String(user.email||'').slice(0,200),
+          versao:String(cv.versao),hash:cv.hash,em,registro:k};
+        chaves.push(k);
+      }
+      btn.disabled=true;
+      try{
+        if(chaves.length) await update(ref(db),upd);
+      }catch(e){
+        // outra pessoa da empresa aceitou o contrato no mesmo minuto: confere de novo
+        const de_novo=await _aceitePendente(user).catch(()=>pend);
+        if(!de_novo){ form.onsubmit=null; resolve(true); return; }
+        msg.className='auth-msg err'; msg.textContent='Não deu para registrar o aceite agora. Confira a internet e tente de novo.';
+        btn.disabled=false; return;
+      }
+      if(chaves.length) apiPost('/registro',{tipo:'aceite',chaves}).catch(()=>{});
+      form.onsubmit=null;
+      _faixaContrato(pedeContrato&&resp!=='sim'?{...pend,usuarioOk:true,tela:false}:null);
+      resolve(true);
+    };
+  });
+}
+function _faixaContrato(pend){
+  const f=$id('faixa-contrato');
+  if(!pend||pend.contratoOk||pend.tela){ f.hidden=true; f.innerHTML=''; return; }
+  f.innerHTML=`<span>O contrato de ${esc(pend.nomeEmp||'sua empresa')} com a ROTAV3 ainda não foi aceito. Quem responde pela empresa precisa entrar e aceitar.</span>
+    <button type="button" class="lk" id="faixa-contrato-btn">Sou o responsável: aceitar agora</button>`;
+  f.hidden=false;
+  $id('faixa-contrato-btn').onclick=async()=>{
+    const u=auth.currentUser; if(!u) return;
+    if(await _telaAceite(u,{...pend,tela:true})) mostrarTela('app');
+  };
+}
+// registro de acesso (Marco Civil, art. 15): o servidor guarda data, hora, IP e navegador por 6 meses
+function _registrarAcesso(){
+  if(_registrarAcesso.feito) return;
+  _registrarAcesso.feito=true;
+  apiPost('/registro',{tipo:'acesso'}).catch(()=>{ _registrarAcesso.feito=false; });
+}
 // O prazo era conferido só ao entrar: com a aba aberta, o teste continuava depois de
 // vencer até alguém recarregar a página. Agora confere de novo a cada 5 minutos e
 // quando a aba volta para a frente (revisão de 19/11/2026). O administrador não tem prazo.
@@ -7372,7 +7548,9 @@ function _linkMotorista(token){ return location.origin+location.pathname.replace
 function _dadosEntregador(r){
   return {
     info:{ rota_id:r.id, veiculo:r.veiculo||'', motorista:r.motorista||'', data:r.data||'', saida:r.saida??null, criada_em:r.criada_em||'',
-      deposito:{ nome:DEPOT.name, lat:DEPOT.lat, lng:DEPOT.lng } },
+      deposito:{ nome:DEPOT.name, lat:DEPOT.lat, lng:DEPOT.lng },
+      // aviso ao motorista (LGPD): o link mostra antes da rota o que é registrado e por quem
+      ...(_legal&&_legal.docs.motorista?{aviso:{versao:String(_legal.docs.motorista.versao),empresa:String(_nomeEmpresa||'').slice(0,120)}}:{}) },
     paradas:(r.paradas||[]).map(p=>({ nf:String(p.nf), tipo:_tipoDe(p), dest:p.dest||'', endereco:p.endereco||'', bairro:p.bairro||'', cidade:p.cidade||'', uf:p.uf||'', cep:p.cep||'',
       lat:Number.isFinite(p.lat)?p.lat:null, lng:Number.isFinite(p.lng)?p.lng:null, peso:p.peso||0, itens:p.itens||1,
       chegada_min:p.chegada_min??null, janela_ini:p.janela_ini??null, janela_fim:p.janela_fim??null,

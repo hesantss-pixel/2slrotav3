@@ -964,6 +964,46 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
+## Contrato, termo de uso, privacidade e aceite (09/12/2026)
+
+**Documentos** (`legal/`): contrato de licença de uso (com o acordo de tratamento de dados, o nível de serviço e as regras de uso como anexos), termo de uso para usuários, aviso de privacidade do sistema, lista de suboperadores, aviso ao motorista e termo do piloto Cliente Fundador.
+- O texto fica em `legal/fonte/*.md` e os dados da empresa em `legal/empresa.json` (razão social, CNPJ, endereço, e-mail, encarregado, horário do suporte, onde ficam os servidores).
+- `python3 ferramentas/legal/gerar.py` gera `legal/<doc>.html`, `legal/index.html` e `legal/versoes.json` (versão e hash SHA-256 de cada página).
+- Com `"provisorio": true` em `empresa.json`, as páginas mostram "Rascunho" e o sistema **não pede aceite** nem mostra o aviso ao motorista.
+- **Para pôr em vigor:** preencha a empresa nova em `empresa.json`, troque `"provisorio"` para `false`, ponha a data em `"VIGENCIA"` (AAAA-MM-DD) e gere de novo. Fora do rascunho, cada versão fica guardada em `legal/v/`. Se o texto mudar sem aumentar a `versao` no cabeçalho do `.md`, o gerador para com erro, porque o aceite precisa apontar para um texto fixo.
+- Antes de pôr em vigor, **publique as regras novas do banco** (`firebase/database.rules.json`: nós `aceites`, `registros_acesso`, `empresas/<eid>/aceite_contrato` e `entregador/<token>/ciencia`). Sem elas, o aceite é recusado e o sistema deixa entrar sem pedir.
+
+**Aceite no sistema** (tela antes do painel, só com documentos em vigor):
+- **Contrato:** aceito uma vez por empresa, por quem responde por ela. Grava `empresas/<eid>/aceite_contrato/<versão>` e `aceites/<uid>/contrato_<versão>`.
+- **Termo de uso:** cada usuário aceita. Grava `aceites/<uid>/usuario_<versão>`.
+- **Quem não responde pela empresa** aceita só o termo e entra. O painel mostra uma faixa até o contrato ser aceito, com o botão "Sou o responsável: aceitar agora".
+- **Conta de demonstração:** aceita só o termo.
+- **O administrador** não aceita.
+- **O que fica gravado:** versão, hash, hora do servidor (as regras do banco conferem), navegador, empresa e, no termo, se a pessoa disse que responde pela empresa. O registro não pode ser trocado nem apagado pela tela.
+- **O IP** é completado pelo servidor de rotas (`POST /registro`, tipo `aceite`), porque o navegador não sabe o próprio IP.
+- **Versão nova** de um documento faz o aceite aparecer de novo no próximo acesso.
+
+**Registro de acesso** (Marco Civil, art. 15):
+- A cada entrada no painel, `POST /registro` (tipo `acesso`) grava data e hora do servidor, IP, navegador, uid e papel em `registros_acesso/<AAAA-MM>/`.
+- Os meses com mais de 6 meses saem a cada gravação.
+- Só o administrador lê. A tela não grava nem lê esse nó.
+- Funciona já, mesmo com os documentos em rascunho.
+
+**Aviso ao motorista:**
+- Com documentos em vigor, o link criado pelo painel leva `info.aviso` (versão e nome da transportadora).
+- Na primeira abertura, o link mostra "Antes de começar": quem gerencia a rota, quando a localização é usada, o que vai na baixa e para quê. Depois vem o botão "Entendi, ver a rota".
+- A ciência fica em `entregador/<token>/ciencia` (versão e hora do servidor, sem troca) e no celular. Sem sinal, é gravada quando a conexão voltar.
+- Links antigos e da demonstração não mostram o aviso.
+
+**Site de vendas:** termos e privacidade do site, versão 2.0, no ramo `legal-v2` do repositório da página. Esperam o CNPJ novo.
+
+Testes:
+- `tests/tela/t_aceite.js`: rascunho, responsável, segundo usuário, quem não responde pela empresa, faixa, demonstração, sair e aviso ao motorista;
+- `tests/tela/t_regras_aceite.js`: regras do banco;
+- `backend/tests/test_registros.py`: registro de acesso, apagar o que passa de 6 meses e IP do aceite.
+
+No harness da tela, `legal/versoes.json` responde vazio por padrão, então as outras suítes não veem o aceite.
+
 ## Coleta no meio do dia: qual veículo na rua pode buscar (05/12/2026)
 
 Chegou uma coleta com os veículos já na rua. O sistema mostra quem pode buscar: os 3 com menos tempo a mais, com quanto sobra de espaço, a hora que chega na coleta e a nova hora de volta. O operador escolhe e a parada entra na rota e no link do motorista, na ordem certa. Nada é encaixado sozinho.
@@ -1749,7 +1789,7 @@ troque `BACKEND_URL` no `index.html`.
   O script sobe o servidor local na porta 8771 e roda tudo; `./rodar.sh t_demo` roda uma só.
   As suítes `t_hero` e `t_oferta` são da página de vendas: passe o caminho dela em
   `PAGINA_VENDAS=/caminho/p-ginadevendasv3 ./rodar.sh`, senão são puladas.
-  Hoje são 1688 verificações em 65 suítes do sistema (05/12/2026). Nenhuma chama a internet: o Firebase é simulado
+  Hoje são 1759 verificações em 67 suítes do sistema (09/12/2026). Nenhuma chama a internet: o Firebase é simulado
   (`tests/tela/fakefb`), o Leaflet vem de `tests/tela/vendor` e ViaCEP/Nominatim/OSRM são cortados.
   `t_xss.js` é a trava de segurança: falha se alguém tirar o `esc()` de um texto que vem de fora.
   `t_tracado.js` confere o traçado pelas ruas: o decodificador contra uma resposta real do OSRM

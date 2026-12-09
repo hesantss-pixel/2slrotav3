@@ -15,6 +15,9 @@ async function open(b, file, W, H, init, mob, arg, rotas) {
     r.fulfill({ path: path.join(LEAF, f === 'js' ? 'leaflet.js' : 'leaflet.css'), contentType: f === 'js' ? 'text/javascript' : 'text/css' });
   });
   await ctx.route(/fonts\.googleapis|fonts\.gstatic|tile\.openstreetmap|basemaps|cartocdn|arcgisonline|cdnjs\.cloudflare\.com\/ajax\/libs\/(xlsx|pdf)|cdn\.sheetjs\.com|railway\.app|viacep|nominatim|tile\.googleapis|developers\.google\.com/, (r) => r.abort());
+  // contrato e termo de uso: sem documentos em vigor, o sistema não pede aceite. Os testes que
+  // conferem o aceite passam o próprio legal/versoes.json em `rotas`.
+  await ctx.route(/\/legal\/versoes\.json/, (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
   if (init) await ctx.addInitScript(init, arg);
   if (rotas) await rotas(ctx);   // rotas próprias do teste, antes de a página abrir
   const p = await ctx.newPage();
