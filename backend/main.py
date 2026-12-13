@@ -38,6 +38,7 @@ import vrp_solver
 import km_rastro
 import encaixe
 import registros
+import seguranca
 import entrada
 import entrada_email
 import geocode_google
@@ -147,22 +148,56 @@ MAX_CORPO_ARQUIVOS = 64 * 1024 * 1024
 MAX_CORPO_JSON = 8 * 1024 * 1024
 
 
-@app.middleware("http")
-async def _limites_e_cabecalhos(request: Request, call_next):
-    try:
-        tam = int(request.headers.get("content-length") or 0)
-    except ValueError:
-        tam = 0
-    teto = MAX_CORPO_ARQUIVOS if request.url.path in ("/upload-nf", "/entrada/xml") else MAX_CORPO_JSON
-    if tam > teto:
-        from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "Envio grande demais."}, status_code=413)
-    resp = await call_next(request)
+# Bloqueio de quem erra muito (seguranca.py): 30 respostas 401 de um IP em 10 minutos
+# bloqueiam esse IP por 15 minutos. /health e /status ficam sempre livres.
+VIGIA = seguranca.Vigia()
+
+
+def _cabecalhos(resp, caminho: str = ""):
+    """Cabeçalhos de segurança em toda resposta do servidor (JSON; não há páginas aqui)."""
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("Referrer-Policy", "no-referrer")
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Cache-Control", "no-store")
+    # só HTTPS por 1 ano (o Railway já serve em HTTPS; isto impede o navegador de tentar HTTP)
+    resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+    resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    if not caminho.startswith(("/docs", "/openapi")):   # a página /docs (quando ligada) precisa de scripts
+        resp.headers.setdefault("Content-Security-Policy",
+                                "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
     return resp
+
+
+@app.middleware("http")
+async def _limites_e_cabecalhos(request: Request, call_next):
+    from fastapi.responses import JSONResponse
+    caminho = request.url.path
+    try:
+        tam = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        tam = 0
+    teto = MAX_CORPO_ARQUIVOS if caminho in ("/upload-nf", "/entrada/xml") else MAX_CORPO_JSON
+    if tam > teto:
+        return _cabecalhos(JSONResponse({"detail": "Envio grande demais."}, status_code=413), caminho)
+    ip = ""
+    if caminho not in seguranca.LIVRES:
+        cliente = getattr(request, "client", None)
+        ip, _ = registros.ip_da_requisicao(dict(request.headers), cliente.host if cliente else "")
+        falta = VIGIA.bloqueado(ip)
+        if falta:
+            r = JSONResponse({"detail": "Muitas tentativas com login inválido. Espere alguns minutos e tente de novo."},
+                             status_code=429)
+            r.headers["Retry-After"] = str(falta)
+            return _cabecalhos(r, caminho)
+    resp = await call_next(request)
+    if ip and resp.status_code == 401:
+        falhas = VIGIA.falhou(ip)
+        if falhas:
+            ALARME.registrar("ip_bloqueado", {
+                "ip": ip, "falhas": falhas, "minutos": VIGIA.bloqueio // 60, "caminho": caminho[:80],
+                "ua": request.headers.get("user-agent", "")[:300]})
+    return _cabecalhos(resp, caminho)
 
 # ── Firebase helpers ──────────────────────────────────────────────────────────
 
@@ -227,6 +262,9 @@ EMAIL_SENHA = os.getenv("ENTRADA_EMAIL_SENHA", "").replace(" ", "")
 EMAIL_IMAP = os.getenv("ENTRADA_EMAIL_IMAP", "imap.gmail.com").strip()
 EMAIL_INTERVALO = int(os.getenv("ENTRADA_EMAIL_INTERVALO", "60") or 60)
 MAX_ENTRADA_BYTES = 20 * 1024 * 1024
+# Alerta de algo estranho (seguranca.py): grava em seguranca/eventos e, com ALERTA_EMAIL_PARA,
+# manda e-mail pelo mesmo Gmail da entrada automática (precisa da senha de app dele).
+ALARME = seguranca.Alarme(BANCO, EMAIL_USUARIO, EMAIL_SENHA, os.getenv("ALERTA_EMAIL_PARA", "").strip())
 
 
 def exigir_chave_api(authorization: Optional[str] = Header(None)) -> str:
@@ -680,6 +718,7 @@ class RegistroRequest(BaseModel):
     model_config = {"extra": "ignore"}
     tipo:   str
     chaves: list[str] = Field(default_factory=list, max_length=4)
+    aparelho: str = Field(default="", max_length=40)   # código aleatório do navegador (alerta de aparelho novo)
 
 
 @app.post("/registro")
@@ -697,6 +736,11 @@ def registrar(body: RegistroRequest, request: Request, quem: tuple = Depends(exi
     try:
         if body.tipo == "acesso":
             registros.registrar_acesso(BANCO, uid, papel, ip, xff, ua)
+            if uid == ADMIN_UID:
+                try:
+                    ALARME.aparelho_admin(body.aparelho, ip, ua)
+                except Exception as e:   # o alerta nunca impede o registro de acesso
+                    logger.warning("Conferência de aparelho do administrador falhou: %s", type(e).__name__)
             return {"ok": True}
         if body.tipo == "aceite":
             return {"ok": True, "registrados": registros.completar_aceites(BANCO, uid, body.chaves, ip, xff, ua)}

@@ -43,7 +43,7 @@ async function paginaMotorista(b, hash, opts = {}, seed = {}) {
   await A.p.click('#ac-criar'); await A.p.waitForTimeout(600);
   let F = await A.p.evaluate(() => ({ db: window.__FAKE.db, criados: window.__FAKE.criados, user: window.__FAKE.user && window.__FAKE.user.uid }));
   const criado = (F.criados || [])[0];
-  ok(criado && criado.email === 'carlos@transp.com.br' && criado.auth === 'criador-de-acessos' && /^rv3-[a-z2-9]{8}$/.test(criado.pw), 'cria o usuário numa instância separada, com senha gerada: ' + JSON.stringify(criado && [criado.email, criado.pw]));
+  ok(criado && criado.email === 'carlos@transp.com.br' && criado.auth === 'criador-de-acessos' && /^rv3-[a-z2-9]{10}$/.test(criado.pw), 'cria o usuário numa instância separada, com senha provisória gerada: ' + JSON.stringify(criado && [criado.email, criado.pw]));
   ok(F.user === ADMIN, 'o administrador continua conectado depois de criar o acesso');
   ok(F.db.acesso['uid-carlos'] === 'demo' && F.db.demos['uid-carlos'].nome === 'Carlos' && Math.abs(F.db.demos['uid-carlos'].expira - (Date.now() + 7 * 864e5)) < 6e4, 'acesso gravado como "demo" por 7 dias');
   const res = await A.p.textContent('#ac-resultado');
@@ -53,7 +53,7 @@ async function paginaMotorista(b, hash, opts = {}, seed = {}) {
   ok(msg.includes('carlos@transp.com.br') && msg.includes(criado.pw) && msg.includes('http://127.0.0.1:8771/') && msg.includes('dados de exemplo') && msg.includes('substituem o exemplo'), 'WhatsApp abre com link do sistema, e-mail, senha e aviso de dados de exemplo');
   await A.p.screenshot({ path: 'acessos-1440.png', fullPage: true });
   await A.p.click('#ac-email'); await A.p.fill('#ac-email', 'carlos@transp.com.br'); await A.p.click('#ac-criar'); await A.p.waitForTimeout(400);
-  ok((await A.p.textContent('#ac-msg')).includes('já tem cadastro'), 'e-mail repetido: aviso claro');
+  ok((await A.p.textContent('#page-acessos #ac-msg')).includes('já tem cadastro') && await A.p.isVisible('#page-acessos #ac-msg'), 'e-mail repetido: aviso claro, na própria página Acessos');
   await A.p.click('#ac-sol button:has-text("Liberar demonstração")'); await A.p.waitForTimeout(500);
   F = await A.p.evaluate(() => window.__FAKE.db);
   ok(F.acesso['uid-pedro'] === 'demo' && !(F.solicitacoes || {})['uid-pedro'] && F.demos['uid-pedro'].email === 'pedro@transporte.com.br', 'liberar pedido como demonstração');

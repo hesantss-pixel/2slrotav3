@@ -964,6 +964,67 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
+## Segurança: os 20 pontos para ninguém invadir o sistema (12/12/2026)
+
+Revisão pela lista "20 coisas pra pedir pro Claude pra nenhum hacker invadir o seu app". O que mudou:
+
+- **Senha padrão acabou.** O acesso de demonstração não tem mais campo de senha nem senha lembrada no
+  navegador (ela se repetia em todas as contas). O sistema gera uma senha provisória diferente
+  (`rv3-` + 10 caracteres) e grava `senhas/<uid>.provisoria = true`. No primeiro login a pessoa vê
+  "Crie a sua senha" (8+ caracteres, letras e números, diferente da provisória) e só entra depois.
+  Na página Acessos, **Pedir nova senha** faz o mesmo numa conta que já existe (use nas demonstrações
+  criadas antes de 12/12). Sem as regras novas coladas, a entrada não trava (só não pede a troca).
+- **Duas etapas no administrador.** Login com senha + código de 6 números do aplicativo autenticador
+  (TOTP). Liga em Acessos → "Entrar em duas etapas". Precisa antes: (1) no console do Firebase,
+  Authentication → Configurações → **Fazer upgrade para o Identity Platform** (sem custo no plano
+  Spark, limite de 3.000 usuários por dia); (2) ligar o TOTP no projeto, uma vez, pelo Cloud Shell:
+
+  ```
+  curl -X PATCH "https://identitytoolkit.googleapis.com/admin/v2/projects/slog-pedidos/config?updateMask=mfa" \
+    -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "X-Goog-User-Project: slog-pedidos" \
+    -H "Content-Type: application/json" \
+    -d '{"mfa":{"providerConfigs":[{"state":"ENABLED","totpProviderConfig":{"adjacentIntervals":5}}]}}'
+  ```
+  O Firebase exige o e-mail confirmado (a tela manda o link). Depois de ligado, a variável
+  `ADMIN_EXIGE_2FA=1` no Railway faz o servidor recusar o administrador que entrou sem o código.
+  **Guarde a chave do autenticador**: sem ela e sem o celular, a conta só volta pelo console do Google.
+- **Bloqueio de quem erra muito** (`backend/seguranca.py`): 30 respostas 401 (token falso ou vencido,
+  chave da API errada) de um IP em 10 minutos bloqueiam esse IP por 15 minutos (429). `/health` e
+  `/status` ficam livres. O login com e-mail e senha já é travado pelo próprio Firebase.
+- **Alerta de algo estranho:** o servidor grava em `seguranca/eventos/<AAAA-MM>/` (3 meses) cada IP
+  bloqueado e cada entrada do administrador num navegador novo (cada navegador do administrador guarda
+  um código aleatório; só o resumo dele vai para o banco). Aparecem em Acessos → "Alertas de
+  segurança", com ponto vermelho no menu quando há alerta não visto. Com `ALERTA_EMAIL_PARA` no
+  Railway (e o Gmail da entrada automática configurado), também chega por e-mail (no máximo um por
+  tipo a cada 10 minutos).
+- **Cabeçalhos de segurança:** o servidor manda `Strict-Transport-Security` (só HTTPS por 1 ano),
+  `Content-Security-Policy` (nada de página, script ou quadro), `Permissions-Policy`,
+  `Cross-Origin-Opener-Policy`, além dos de antes. A tela (`index.html`) e a do motorista têm CSP com a
+  lista dos sites que usam: script, conexão, imagem e estilo de qualquer outro site são recusados, e
+  `eval` também (isso fecha de novo a falha CVE-2024-4367 do pdf.js 3.11). **Site novo que a tela
+  precisar usar tem de entrar na CSP** (`tests/tela/t_csp.js` lista o que precisa passar).
+- **Não abre dentro de outro site:** como o GitHub Pages não deixa pôr cabeçalho, um bloco
+  "anti-quadro" esconde a página quando ela está dentro de um quadro. A rota de exemplo
+  (`motorista.html#demo`) continua aparecendo na página de vendas; a rota de verdade, não.
+- **Bibliotecas:** python-multipart 0.0.34 e python-dotenv 1.2.4. Conferidas as falhas publicadas:
+  Firebase JS 10.12.0 (a única, CVE-2024-11023, foi corrigida na 10.9.0), starlette 1.7.0,
+  pdfminer.six 20260107 (vem do pdfplumber) e h11. pdf.js 3.11.174 tem a CVE-2024-4367, travada por
+  `isEvalSupported:false` e agora também pela CSP.
+- **Corrigido junto:** a mensagem de erro da página Acessos ("Esse e-mail já tem cadastro" etc.) ia
+  para um elemento escondido da tela de aceite, que tinha o mesmo `id="ac-msg"` desde 09/12.
+
+Os outros pontos da lista já estavam cobertos: banco fechado por regras (raiz sem leitura nem
+gravação), servidor sem SSH (Railway), sem site de teste aberto, documentação da API desligada
+(`DOCS_PUBLICAS`), login com a mesma mensagem para e-mail inexistente e senha errada, link de senha do
+Firebase com prazo e link do motorista que vence em 7 dias, assinatura do token conferida pelo Firebase,
+administrador conferido no servidor e nas regras, limites por conta e tamanho máximo de envio, sem
+redirecionamento e sem cupom ou pagamento no sistema.
+
+**Para valer:** colar `firebase/database.rules.json` no console do Firebase (nós `senhas` e
+`seguranca`); marcar "Enforce HTTPS" no GitHub Pages da página de vendas; no console do Firebase,
+Authentication → Configurações → "Proteção contra enumeração de e-mails" ligada.
+Testes: `tests/tela/t_seguranca.js`, `tests/tela/t_csp.js`, `backend/tests/test_seguranca_bloqueio.py`.
+
 ## Contrato, termo de uso, privacidade e aceite (09/12/2026)
 
 **Documentos** (`legal/`): contrato de licença de uso (com o acordo de tratamento de dados, o nível de serviço e as regras de uso como anexos), termo de uso para usuários, aviso de privacidade do sistema, lista de suboperadores, aviso ao motorista e termo do piloto Cliente Fundador.
@@ -1790,7 +1851,7 @@ troque `BACKEND_URL` no `index.html`.
   O script sobe o servidor local na porta 8771 e roda tudo; `./rodar.sh t_demo` roda uma só.
   As suítes `t_hero` e `t_oferta` são da página de vendas: passe o caminho dela em
   `PAGINA_VENDAS=/caminho/p-ginadevendasv3 ./rodar.sh`, senão são puladas.
-  Hoje são 1759 verificações em 67 suítes do sistema (09/12/2026). Nenhuma chama a internet: o Firebase é simulado
+  Hoje são 1831 verificações em 70 suítes do sistema (12/12/2026). Nenhuma chama a internet: o Firebase é simulado
   (`tests/tela/fakefb`), o Leaflet vem de `tests/tela/vendor` e ViaCEP/Nominatim/OSRM são cortados.
   `t_xss.js` é a trava de segurança: falha se alguém tirar o `esc()` de um texto que vem de fora.
   `t_tracado.js` confere o traçado pelas ruas: o decodificador contra uma resposta real do OSRM

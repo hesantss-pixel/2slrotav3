@@ -269,6 +269,22 @@
       ".read": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
       ".write": false
     },
+    "senhas": {
+      ".read": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
+      ".write": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.child('provisoria').val() === false",
+        ".validate": "newData.hasChildren(['provisoria', 'em'])",
+        "provisoria": { ".validate": "newData.isBoolean()" },
+        "em": { ".validate": "newData.val() === now" },
+        "$outro": { ".validate": false }
+      }
+    },
+    "seguranca": {
+      ".read": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
+      ".write": false
+    },
     "empresas": {
       ".read": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",
       ".write": "auth != null && auth.uid === 'PGblgW7V26SJ6W8UYPFj3dqlDGm2'",

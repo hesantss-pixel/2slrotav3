@@ -21,6 +21,8 @@ Variáveis de ambiente
 FIREBASE_URL         URL do Realtime Database (padrão: projeto atual).
 FIREBASE_PROJECT_ID  ID do projeto (padrão: slog-pedidos).
 AUTH_REQUIRED        "0" desliga a conferência (só para testes locais).
+ADMIN_EXIGE_2FA      "1" recusa o administrador que não entrou com o código de duas etapas
+                     (ligue só depois de ativar as duas etapas na página Acessos).
 """
 
 from __future__ import annotations
@@ -37,6 +39,8 @@ FIREBASE_URL = os.getenv("FIREBASE_URL", "https://slog-pedidos-default-rtdb.fire
 PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "slog-pedidos")
 AUTH_REQUIRED = os.getenv("AUTH_REQUIRED", "1") != "0"
 CACHE_SEGUNDOS = 300
+ADMIN_UID = os.getenv("ADMIN_UID", "PGblgW7V26SJ6W8UYPFj3dqlDGm2")
+ADMIN_EXIGE_2FA = os.getenv("ADMIN_EXIGE_2FA", "0") == "1"
 
 _cache: dict[str, tuple[str, str, float]] = {}   # token -> (uid, papel, validade)
 _lock = threading.Lock()
@@ -90,6 +94,10 @@ def verificar_papel(authorization: str | None) -> tuple[str, str]:
     exp = float(claims.get("exp", 0))
     if exp <= agora:
         raise AuthError("Sua sessão expirou. Saia e entre de novo.")
+    # Duas etapas do administrador: o token de quem entrou com o código traz
+    # firebase.sign_in_second_factor = "totp" (e o Firebase confere a assinatura logo abaixo).
+    if ADMIN_EXIGE_2FA and uid == ADMIN_UID and (claims.get("firebase") or {}).get("sign_in_second_factor") != "totp":
+        raise AuthError("A conta do administrador precisa entrar com o código de duas etapas. Saia e entre de novo.", 403)
 
     try:
         r = requests.get(f"{FIREBASE_URL}/acesso/{uid}.json", params={"auth": token}, timeout=6)

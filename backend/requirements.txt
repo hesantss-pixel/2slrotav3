@@ -1,11 +1,14 @@
 # Versões fixas: o que roda no Railway é o que foi conferido aqui.
+# Revisão de segurança 12/12/2026: conferidas as falhas publicadas de starlette (corrigidas até
+# a 1.3), python-multipart (até a 0.0.31), pdfminer.six (o pdfplumber 0.11.10 puxa a 20260107,
+# já corrigida), python-dotenv (1.2.2) e h11 (0.16).
 # Python fixado em .python-version (3.12): o ortools 9.9 não tem pacote para 3.13.
 
 # servidor
 fastapi==0.143.0
 starlette==1.7.0
 pydantic==2.13.5
-python-multipart==0.0.32
+python-multipart==0.0.34
 uvicorn[standard]==0.54.0
 h11>=0.16.0
 
@@ -24,4 +27,5 @@ groq==0.11.0
 httpx==0.27.2
 httpcore>=1.0.9
 
-python-dotenv==1.0.1
+# 1.2.2+ corrige a CVE-2026-28684 (set_key seguindo link simbólico; o sistema só usa load_dotenv)
+python-dotenv==1.2.4

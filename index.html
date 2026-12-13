@@ -2,7 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'self'">
+<!-- Segurança (12/12/2026): a CSP diz de onde a página pode carregar script, estilo, imagem e conexão.
+     Um site novo que a página precise usar tem de entrar aqui, ou o navegador recusa. O GitHub Pages
+     não deixa pôr cabeçalhos, então vai em <meta>; por isso a proteção contra ser aberta dentro de
+     outro site (frame-ancestors não vale em <meta>) é feita pelo bloco "anti-quadro" logo abaixo. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.sheetjs.com https://apis.google.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://rotainteligente2sl-production.up.railway.app https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://tile.googleapis.com https://viacep.com.br https://nominatim.openstreetmap.org https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; frame-src https://slog-pedidos.firebaseapp.com; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<style id="anti-quadro">html{display:none!important}</style>
+<script>if(window.self===window.top){var aq=document.getElementById("anti-quadro");aq.parentNode.removeChild(aq);}else{try{window.top.location=window.self.location.href;}catch(e){}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b2e">
 <meta name="robots" content="noindex">
@@ -602,6 +608,8 @@ body:not(.autorizado)>.sidebar,body:not(.autorizado)>.main,body:not(.autorizado)
 .par-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
 @media(max-width:520px){.dup{grid-template-columns:1fr;}}
 .aceite-card{max-width:600px;}
+.senha-card{max-width:460px;}
+.senha-card .sn-nota{font-size:12.5px;color:var(--text3);margin-top:10px;line-height:1.5;}
 .aceite-card .ac-op{display:flex;flex-direction:column;gap:8px;margin-top:16px;border:0;padding:0;}
 .aceite-card .ac-op legend{font-size:14px;font-weight:700;color:var(--navy);margin-bottom:6px;}
 .aceite-card .ac-op label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border2);border-radius:10px;font-size:14px;line-height:1.45;color:var(--text);cursor:pointer;}
@@ -629,6 +637,13 @@ body:not(.autorizado)>.sidebar,body:not(.autorizado)>.main,body:not(.autorizado)
 .ac-card{background:var(--s2);border:1px solid var(--border);border-radius:16px;padding:18px;}
 .ac-card h3{font-family:var(--sans);font-size:16px;color:var(--text);margin:0 0 4px;}
 .ac-card>.mot-sub{margin:0 0 12px;}
+.f2-p{font-size:12.5px;line-height:1.5;color:var(--text2);margin:6px 0;}
+.f2-passos{margin:0 0 10px;padding-left:20px;font-size:13px;line-height:1.55;color:var(--text);}
+.f2-passos li{margin-bottom:10px;}
+.f2-chave{display:block;margin:6px 0;padding:8px 10px;border:1px dashed var(--border2);border-radius:8px;background:var(--s3);font:600 13px var(--mono);letter-spacing:1px;overflow-wrap:anywhere;color:var(--navy);}
+.f2-passos a.btn-sm{display:inline-block;text-decoration:none;}
+.f2-um{grid-template-columns:minmax(0,1fr);max-width:280px;}
+.sb-item.tem-alerta::after{content:'';width:8px;height:8px;margin-left:auto;border-radius:50%;background:#dc2626;flex:none;}
 .ac-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .ac-campos label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:10.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text3);}
 .ac-campos input,.ac-campos select{width:100%;min-width:0;box-sizing:border-box;height:42px;border:1px solid var(--border2);border-radius:10px;padding:0 12px;font:500 14px var(--body);color:var(--text);background:#fff;text-transform:none;letter-spacing:0;}
@@ -1055,10 +1070,16 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
     <form class="auth-form" id="login-form" novalidate>
       <h2>Entrar</h2>
       <p class="auth-sub">Use o e-mail e a senha cadastrados para a sua empresa.</p>
-      <label for="login-email">E-mail</label>
-      <input type="email" id="login-email" autocomplete="username" inputmode="email" required>
-      <label for="login-senha">Senha</label>
-      <input type="password" id="login-senha" autocomplete="current-password" required>
+      <div id="login-campos">
+        <label for="login-email">E-mail</label>
+        <input type="email" id="login-email" autocomplete="username" inputmode="email" required>
+        <label for="login-senha">Senha</label>
+        <input type="password" id="login-senha" autocomplete="current-password" required>
+      </div>
+      <div id="login-2fa" hidden>
+        <label for="login-codigo">Código do aplicativo autenticador</label>
+        <input type="text" id="login-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}">
+      </div>
       <div class="auth-msg" id="login-msg" role="alert" aria-live="polite"></div>
       <button type="submit" class="auth-btn" id="login-btn">Entrar</button>
       <button type="button" class="auth-link" id="login-reset">Esqueci minha senha</button>
@@ -1095,10 +1116,27 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
     <div class="ac-docs" id="ac-docs"></div>
     <label class="ac-check" id="ac-check-l" hidden><input type="checkbox" id="ac-check"><span id="ac-check-t"></span></label>
     <div class="ac-aviso" id="ac-aviso" hidden></div>
-    <div class="auth-msg" id="ac-msg" role="alert" aria-live="polite"></div>
+    <div class="auth-msg" id="aceite-msg" role="alert" aria-live="polite"></div>
     <button type="submit" class="auth-btn" id="ac-btn" disabled>Aceitar e entrar</button>
     <button type="button" class="auth-link" id="ac-sair">Sair</button>
     <p class="ac-nota">Ao aceitar, guardamos a versão dos documentos, a data e a hora, o navegador e o endereço de internet (IP), como prova do aceite.</p>
+  </form>
+</div>
+
+<div class="auth-screen" id="senha-screen" hidden>
+  <form class="auth-card auth-card--single auth-form senha-card" id="senha-form" novalidate>
+    <img class="auth-logo-sm" src="assets/logo-rotav3-escuro.png" alt="ROTAV3 Systems" width="150" height="36">
+    <h2>Crie a sua senha</h2>
+    <p>Você entrou com uma senha provisória. Para continuar, crie agora uma senha só sua.</p>
+    <input type="email" id="sn-email" autocomplete="username" hidden>
+    <label for="sn-nova">Nova senha</label>
+    <input type="password" id="sn-nova" autocomplete="new-password" minlength="8" maxlength="128" required>
+    <label for="sn-conf">Repita a nova senha</label>
+    <input type="password" id="sn-conf" autocomplete="new-password" minlength="8" maxlength="128" required>
+    <p class="sn-nota">Pelo menos 8 caracteres, com letras e números. Não use a senha provisória.</p>
+    <div class="auth-msg" id="sn-msg" role="alert" aria-live="polite"></div>
+    <button type="submit" class="auth-btn" id="sn-btn">Salvar senha e entrar</button>
+    <button type="button" class="auth-link" id="sn-sair">Sair</button>
   </form>
 </div>
 
@@ -1610,14 +1648,24 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
     </div>
     <div class="ac-grid">
       <div class="ac-card">
+        <h3>Entrar em duas etapas</h3>
+        <p class="mot-sub">Além da senha, o login da sua conta pede um código de 6 números que muda a cada 30 segundos no aplicativo autenticador do celular (Google Authenticator ou outro).</p>
+        <div id="ac-2fa"></div>
+      </div>
+      <div class="ac-card">
+        <h3>Alertas de segurança</h3>
+        <p class="mot-sub">IPs bloqueados por errar o login muitas vezes e entradas da sua conta em navegadores novos, nos últimos 3 meses.</p>
+        <div class="ac-lista" id="ac-seg"></div>
+      </div>
+      <div class="ac-card">
         <h3>Novo acesso de demonstração</h3>
         <p class="mot-sub">Para quem pediu "Ver o sistema". Começa com dados fictícios; se importar as próprias notas, elas ficam numa área só dela.</p>
         <div class="ac-campos">
           <label>Nome (opcional)<input id="ac-nome" maxlength="60" autocomplete="off" placeholder="Ex.: Carlos, Transportadora X"></label>
           <label>E-mail da pessoa (opcional)<input id="ac-email" type="email" maxlength="120" autocomplete="off" placeholder="Em branco: o sistema cria um"></label>
-          <label>Senha (opcional)<input id="ac-senha" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Em branco: o sistema cria uma"></label>
           <label>Validade<select id="ac-dias"><option value="3">3 dias</option><option value="7" selected>7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></label>
         </div>
+        <p class="mot-sub" style="margin:10px 0 0">O sistema cria uma senha provisória diferente para cada acesso. No primeiro login a pessoa cria a senha dela.</p>
         <button class="btn-modal-primary" id="ac-criar" onclick="criarAcessoDemo()" style="margin-top:14px">Criar acesso de demonstração</button>
         <div class="ac-msg" id="ac-msg" role="status"></div>
         <div class="ac-res" id="ac-resultado" hidden></div>
@@ -1814,7 +1862,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getDatabase, ref, onValue, set, update, get, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence, inMemoryPersistence, createUserWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence, inMemoryPersistence, createUserWithEmailAndPassword, updatePassword, reauthenticateWithCredential, EmailAuthProvider, sendEmailVerification, reload, multiFactor, getMultiFactorResolver, TotpMultiFactorGenerator } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 
 // ══════════════════════════════════════════════════════════════════════════
 // CONFIG — projeto Firebase e servidor de rotas.
@@ -1839,11 +1887,12 @@ setPersistence(auth, browserLocalPersistence).catch(()=>{});
 
 // ── Entrada: carregando → login → acesso liberado? → sistema ─────────────
 const $id = (id)=>document.getElementById(id);
-function mostrarTela(qual){ // 'boot' | 'login' | 'pendente' | 'aceite' | 'app'
+function mostrarTela(qual){ // 'boot' | 'login' | 'pendente' | 'aceite' | 'senha' | 'app'
   $id('boot').hidden = qual!=='boot';
   $id('auth-screen').hidden = qual!=='login';
   $id('pending-screen').hidden = qual!=='pendente';
   $id('aceite-screen').hidden = qual!=='aceite';
+  $id('senha-screen').hidden = qual!=='senha';
   document.body.classList.toggle('autorizado', qual==='app');
 }
 const MSG_AUTH = {
@@ -1857,18 +1906,52 @@ const MSG_AUTH = {
   'auth/too-many-requests':'Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.',
   'auth/network-request-failed':'Sem conexão com a internet. Verifique e tente de novo.',
   'auth/operation-not-allowed':'O login por e-mail ainda não foi ativado nesta conta.',
+  'auth/invalid-verification-code':'Código errado. Digite o código que aparece agora no aplicativo (ele muda a cada 30 segundos).',
 };
+// Segunda etapa (conta com duas etapas ligadas): depois da senha, o código do aplicativo autenticador
+let _mfaResolver=null;
+function _login2fa(on){
+  $id('login-campos').hidden=on; $id('login-2fa').hidden=!on;
+  $id('login-reset').textContent=on?'Voltar':'Esqueci minha senha';
+  $id('login-btn').textContent=on?'Confirmar código':'Entrar';
+  if(on){ $id('login-codigo').value=''; setTimeout(()=>$id('login-codigo').focus(),50); }
+}
 function msgLogin(txt, tipo){ const m=$id('login-msg'); m.textContent=txt; m.className='auth-msg'+(tipo?' '+tipo:''); }
 $id('login-form').addEventListener('submit', async (e)=>{
   e.preventDefault();
+  const btn=$id('login-btn');
+  if(_mfaResolver){
+    const cod=$id('login-codigo').value.replace(/\D/g,'');
+    if(cod.length!==6){ msgLogin('Digite os 6 números do aplicativo autenticador.','err'); return; }
+    const hint=(_mfaResolver.hints||[]).find(h=>h.factorId===TotpMultiFactorGenerator.FACTOR_ID);
+    if(!hint){ _mfaResolver=null; _login2fa(false); msgLogin('Esta conta pede uma segunda etapa que o sistema não usa. Fale com o suporte.','err'); return; }
+    btn.disabled=true; btn.textContent='Conferindo…'; msgLogin('');
+    try{
+      await _mfaResolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(hint.uid,cod));
+      _mfaResolver=null; _login2fa(false); $id('login-senha').value='';
+    }catch(err){
+      if(err.code==='auth/invalid-verification-code') msgLogin(MSG_AUTH[err.code],'err');
+      else if(err.code==='auth/too-many-requests') msgLogin(MSG_AUTH[err.code],'err');
+      else { _mfaResolver=null; _login2fa(false); msgLogin('O tempo para digitar o código acabou. Entre de novo com a senha.','err'); }
+    }finally{ btn.disabled=false; btn.textContent=_mfaResolver?'Confirmar código':'Entrar'; }
+    return;
+  }
   const email=$id('login-email').value.trim(), senha=$id('login-senha').value;
   if(!email||!senha){ msgLogin('Preencha o e-mail e a senha.','err'); return; }
-  const btn=$id('login-btn'); btn.disabled=true; btn.textContent='Entrando…'; msgLogin('');
+  btn.disabled=true; btn.textContent='Entrando…'; msgLogin('');
   try{ await signInWithEmailAndPassword(auth,email,senha); $id('login-senha').value=''; }
-  catch(err){ msgLogin(MSG_AUTH[err.code]||'Não foi possível entrar agora. Tente de novo.','err'); }
-  finally{ btn.disabled=false; btn.textContent='Entrar'; }
+  catch(err){
+    if(err.code==='auth/multi-factor-auth-required'){
+      try{ _mfaResolver=getMultiFactorResolver(auth,err); }catch(e2){ _mfaResolver=null; }
+      if(_mfaResolver){ _login2fa(true); msgLogin('Abra o aplicativo autenticador e digite o código de 6 números.','ok'); }
+      else msgLogin('Não foi possível entrar agora. Tente de novo.','err');
+    }
+    else msgLogin(MSG_AUTH[err.code]||'Não foi possível entrar agora. Tente de novo.','err');
+  }
+  finally{ btn.disabled=false; btn.textContent=_mfaResolver?'Confirmar código':'Entrar'; }
 });
 $id('login-reset').addEventListener('click', async ()=>{
+  if(_mfaResolver){ _mfaResolver=null; _login2fa(false); msgLogin(''); return; }   // "Voltar" da segunda etapa
   const email=$id('login-email').value.trim();
   if(!email){ msgLogin('Digite o seu e-mail acima e toque de novo em "Esqueci minha senha".','err'); $id('login-email').focus(); return; }
   try{ await sendPasswordResetEmail(auth,email); msgLogin(`Se ${email} estiver cadastrado, você vai receber um link para criar uma senha nova.`,'ok'); }
@@ -1938,6 +2021,8 @@ async function verificarEEntrar(user){
   registrarUsuario(user, papel==='expirado'?'demo':papel);
   if(papel==='expirado'){ telaPendente(user,'expirado'); return; }
   if(!papel){ telaPendente(user,'pendente'); return; }
+  // senha provisória (criada pelo administrador): a pessoa cria a dela antes de entrar
+  if(!(await _senhaPropria(user))) return;
   contaDemo = papel==='demo';
   ehAdmin = !contaDemo && user.uid===ADMIN_UID;
   EID = await resolverEmpresa(user,papel);
@@ -1957,11 +2042,64 @@ async function verificarEEntrar(user){
   }
   $id('sb-acessos').hidden=!ehAdmin;
   mostrarTela('app');
+  if(ehAdmin) _avisoSeguranca();
   _registrarAcesso();
   if(!appIniciado){ appIniciado=true; if(contaDemo) iniciarAppDemo(); else iniciarApp(); }
   _vigiarPrazo(user);
 }
 onAuthStateChanged(auth, verificarEEntrar);
+// ══════════════════════════════════════════════════════════════════════════
+// SENHA PROVISÓRIA (12/12/2026)
+// ══════════════════════════════════════════════════════════════════════════
+// O acesso criado pelo administrador vem com uma senha provisória, gerada pelo sistema
+// (senhas/<uid>.provisoria = true). No primeiro acesso a pessoa cria a senha dela e só
+// então entra. O administrador também pode pedir a troca de uma conta que já existe.
+function _senhaForte(s,email){
+  if(s.length<8) return 'A senha precisa ter pelo menos 8 caracteres.';
+  if(!/[A-Za-zÀ-ÿ]/.test(s)||!/[0-9]/.test(s)) return 'Use letras e números na senha.';
+  if(/^rv3-/i.test(s)) return 'Não use a senha provisória. Crie uma senha nova.';
+  const nome=String(email||'').split('@')[0].toLowerCase();
+  if(nome.length>=4&&s.toLowerCase().includes(nome)) return 'A senha não pode conter o seu e-mail.';
+  return '';
+}
+async function _senhaPropria(user){
+  let reg=null;
+  try{ reg=(await get(ref(db,'senhas/'+user.uid))).val(); }
+  catch(e){ return true; }        // regras do banco ainda sem o nó de senhas: não trava a entrada
+  if(!reg||reg.provisoria!==true) return true;
+  return new Promise(resolve=>{
+    const form=$id('senha-form'), btn=$id('sn-btn'), msg=$id('sn-msg'), nova=$id('sn-nova'), conf=$id('sn-conf');
+    const falha=(t)=>{ btn.disabled=false; btn.textContent='Salvar senha e entrar'; msg.className='auth-msg err'; msg.textContent=t; };
+    $id('sn-email').value=user.email||'';
+    nova.value=''; conf.value=''; msg.textContent=''; msg.className='auth-msg';
+    mostrarTela('senha');
+    setTimeout(()=>nova.focus(),60);
+    $id('sn-sair').onclick=()=>{ form.onsubmit=null; resolve(false); sair(); };
+    form.onsubmit=async(ev)=>{
+      ev.preventDefault();
+      if(btn.disabled) return;
+      const a=nova.value, b=conf.value;
+      const erro=_senhaForte(a,user.email) || (a!==b?'As duas senhas não são iguais.':'');
+      if(erro){ falha(erro); return; }
+      btn.disabled=true; btn.textContent='Salvando…'; msg.textContent=''; msg.className='auth-msg';
+      try{ await updatePassword(user,a); }
+      catch(e){
+        falha(e.code==='auth/requires-recent-login' ? 'Por segurança, saia e entre de novo com a senha provisória. Depois crie a sua.'
+          : (e.code==='auth/weak-password'||e.code==='auth/password-does-not-meet-requirements') ? 'O Firebase recusou essa senha. Use uma senha mais longa, com letras e números.'
+          : e.code==='auth/network-request-failed' ? 'Sem conexão com a internet. Verifique e tente de novo.'
+          : 'Não foi possível salvar a senha agora. Tente de novo.');
+        return;
+      }
+      // a senha já mudou: marca como própria (tenta duas vezes; se falhar, no próximo acesso pede de novo)
+      for(let i=0;i<2;i++){ try{ await set(ref(db,'senhas/'+user.uid),{provisoria:false,em:serverTimestamp()}); break; }catch(e){} }
+      nova.value=''; conf.value='';
+      btn.disabled=false; btn.textContent='Salvar senha e entrar';
+      form.onsubmit=null;
+      setTimeout(()=>{ try{ _toast('Senha criada. Use a nova senha nas próximas vezes.'); }catch(e){} },500);
+      resolve(true);
+    };
+  });
+}
 // ══════════════════════════════════════════════════════════════════════════
 // CONTRATO E TERMO DE USO (09/12/2026)
 // ══════════════════════════════════════════════════════════════════════════
@@ -2005,7 +2143,7 @@ function _telaAceite(user,pend){
   return new Promise(resolve=>{
     const { uv, cv, usuarioOk, contratoOk } = pend;
     const emp=pend.nomeEmp||'sua empresa', pedeContrato=!contratoOk&&!!cv;
-    const form=$id('aceite-form'), chk=$id('ac-check'), btn=$id('ac-btn'), msg=$id('ac-msg');
+    const form=$id('aceite-form'), chk=$id('ac-check'), btn=$id('ac-btn'), msg=$id('aceite-msg');
     const doc=(d,t)=>`<a href="legal/${esc(d.arquivo)}" target="_blank" rel="noopener">${esc(t)}</a> <small>(versão ${esc(d.versao)})</small>`;
     const priv=_legal.docs.privacidade;
     let resp=null;
@@ -2085,11 +2223,20 @@ function _faixaContrato(pend){
     if(await _telaAceite(u,{...pend,tela:true})) mostrarTela('app');
   };
 }
+// Código aleatório deste navegador, só do administrador: o servidor avisa quando a conta dele
+// entra num navegador que não conhecia (alerta de segurança). Não identifica a pessoa.
+function _aparelho(){
+  try{
+    let c=localStorage.getItem('rv3_aparelho');
+    if(!/^[0-9a-f]{24}$/.test(c||'')){ const b=new Uint8Array(12); crypto.getRandomValues(b); c=[...b].map(x=>x.toString(16).padStart(2,'0')).join(''); localStorage.setItem('rv3_aparelho',c); }
+    return c;
+  }catch(e){ return ''; }
+}
 // registro de acesso (Marco Civil, art. 15): o servidor guarda data, hora, IP e navegador por 6 meses
 function _registrarAcesso(){
   if(_registrarAcesso.feito) return;
   _registrarAcesso.feito=true;
-  apiPost('/registro',{tipo:'acesso'}).catch(()=>{ _registrarAcesso.feito=false; });
+  apiPost('/registro',ehAdmin?{tipo:'acesso',aparelho:_aparelho()}:{tipo:'acesso'}).catch(()=>{ _registrarAcesso.feito=false; });
 }
 // O prazo era conferido só ao entrar: com a aba aberta, o teste continuava depois de
 // vencer até alguém recarregar a página. Agora confere de novo a cada 5 minutos e
@@ -8381,7 +8528,8 @@ function _irParaCidade(r){
 // ACESSOS — só o administrador: cria acesso de demonstração e libera pedidos
 // ══════════════════════════════════════════════════════════════════════════
 let _appCriador=null, _acessoCriado=null;
-function _gerarSenha(){ const c='abcdefghjkmnpqrstuvwxyz23456789', b=new Uint8Array(8); crypto.getRandomValues(b); return 'rv3-'+[...b].map(x=>c[x%c.length]).join(''); }
+// 31 símbolos: 256 não é múltiplo de 31, então descarta os bytes que puxariam a conta para os primeiros
+function _gerarSenha(n=10){ const c='abcdefghjkmnpqrstuvwxyz23456789'; let out=''; while(out.length<n){ const b=new Uint8Array(16); crypto.getRandomValues(b); for(const x of b){ if(x<248&&out.length<n) out+=c[x%31]; } } return 'rv3-'+out; }
 function _dataCurta(ts){ return ts?new Date(ts).toLocaleDateString('pt-BR'):''; }
 // Último acesso da conta. A tela grava usuarios/<uid>/visto a cada login, então
 // isto responde a pergunta que decide o follow-up: a pessoa chegou a entrar?
@@ -8408,16 +8556,16 @@ async function criarAcessoDemo(){
   const dias=parseInt($id('ac-dias').value)||7;
   if(email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ _acMsg('Digite um e-mail válido ou deixe em branco.','err'); return; }
   if(!email) email='demo.'+_gerarSenha().slice(4,10)+'@rotav3.com.br';
-  // Senha escolhida pelo administrador (fica lembrada só neste navegador) ou gerada
-  const senhaDigitada=$id('ac-senha').value.trim();
-  if(senhaDigitada && senhaDigitada.length<6){ _acMsg('A senha precisa ter pelo menos 6 caracteres.','err'); return; }
-  const senha=senhaDigitada||_gerarSenha(), btn=$id('ac-criar');
+  // Senha provisória gerada para cada acesso (12/12/2026: acabou a senha digitada e lembrada,
+  // que virava a mesma senha para todos). A pessoa troca no primeiro login.
+  const senha=_gerarSenha(), btn=$id('ac-criar');
   btn.disabled=true; btn.textContent='Criando…'; _acMsg('');
   try{
     const uid=await _criarUsuario(email,senha), expira=Date.now()+dias*864e5;
     await update(ref(db),{['acesso/'+uid]:'demo',['demos/'+uid]:{nome,email,criado:Date.now(),expira}});
-    _acessoCriado={nome,email,senha,expira};
-    try{ localStorage.setItem('rv3_senha_demo',senhaDigitada); }catch(e){}
+    let provisoria=true;
+    try{ await set(ref(db,'senhas/'+uid),{provisoria:true,em:serverTimestamp()}); }catch(e){ provisoria=false; }
+    _acessoCriado={nome,email,senha,expira,provisoria};
     _mostrarAcessoCriado();
     $id('ac-nome').value=''; $id('ac-email').value='';
     renderAcessos();
@@ -8430,17 +8578,18 @@ async function criarAcessoDemo(){
 }
 window.criarAcessoDemo=criarAcessoDemo;
 function _mensagemAcesso(a){
-  return `Olá${a.nome?', '+a.nome:''}! Aqui está o seu acesso de demonstração ao ROTAV3:\n\nSistema: ${_linkSistema()}\nE-mail: ${a.email}\nSenha: ${a.senha}\n\nVale até ${_dataCurta(a.expira)}. Começa com dados de exemplo. Se importar as suas notas (XML, Excel ou CSV), elas substituem o exemplo e ficam salvas só para você até o fim do teste. Me mande o endereço do seu centro de distribuição que eu deixo as rotas saindo de lá.`;
+  return `Olá${a.nome?', '+a.nome:''}! Aqui está o seu acesso de demonstração ao ROTAV3:\n\nSistema: ${_linkSistema()}\nE-mail: ${a.email}\n${a.provisoria?'Senha provisória':'Senha'}: ${a.senha}\n${a.provisoria?'No primeiro acesso o sistema pede para você criar a sua senha.\n':''}\nVale até ${_dataCurta(a.expira)}. Começa com dados de exemplo. Se importar as suas notas (XML, Excel ou CSV), elas substituem o exemplo e ficam salvas só para você até o fim do teste. Me mande o endereço do seu centro de distribuição que eu deixo as rotas saindo de lá.`;
 }
 function _mostrarAcessoCriado(){
   const a=_acessoCriado, box=$id('ac-resultado');
   box.hidden=false;
   box.innerHTML=`<div class="ac-ok">Acesso criado</div>
     <div class="ac-linha"><span>E-mail</span><b>${esc(a.email)}</b></div>
-    <div class="ac-linha"><span>Senha</span><b>${esc(a.senha)}</b></div>
+    <div class="ac-linha"><span>${a.provisoria?'Senha provisória':'Senha'}</span><b>${esc(a.senha)}</b></div>
     <div class="ac-linha"><span>Vale até</span><b>${_dataCurta(a.expira)}</b></div>
     <div class="mot-acts" style="margin-top:12px"><button class="btn-wa" onclick="enviarAcessoWhatsApp()">Enviar pelo WhatsApp</button><button class="btn-sm" onclick="copiarAcesso()">Copiar mensagem</button></div>
-    <div class="mot-sub" style="margin-top:8px">Mande agora: a senha não fica guardada no sistema.</div>`;
+    <div class="mot-sub" style="margin-top:8px">Mande agora: a senha não fica guardada no sistema.${a.provisoria?' No primeiro login a pessoa cria a senha dela.':''}</div>
+    ${a.provisoria?'':'<div class="ac-msg err" style="margin-top:8px">A troca obrigatória da senha não foi marcada: as regras do banco ainda não têm o nó "senhas". Cole as regras novas no Firebase e use "Pedir nova senha" nesta conta.</div>'}`;
 }
 function enviarAcessoWhatsApp(){ if(_acessoCriado) window.open('https://wa.me/?text='+encodeURIComponent(_mensagemAcesso(_acessoCriado)),'_blank','noopener'); }
 window.enviarAcessoWhatsApp=enviarAcessoWhatsApp;
@@ -8452,9 +8601,12 @@ async function copiarAcesso(){
 window.copiarAcesso=copiarAcesso;
 async function renderAcessos(){
   if(!ehAdmin) return;
-  const campoSenha=$id('ac-senha');
-  if(campoSenha && !campoSenha.value){ try{ campoSenha.value=localStorage.getItem('rv3_senha_demo')||''; }catch(e){} }
-  const [ac,de,so,us,mem,emp]=await Promise.all(['acesso','demos','solicitacoes','usuarios','membros','empresas'].map(p=>get(ref(db,p)).then(x=>x.val()||{}).catch(()=>({}))));
+  if(!_totpSecret) render2fa();
+  renderSeg();
+  try{ localStorage.removeItem('rv3_senha_demo'); }catch(e){}   // senha que ficava lembrada até 12/12/2026
+  const [ac,de,so,us,mem,emp,sn]=await Promise.all(['acesso','demos','solicitacoes','usuarios','membros','empresas','senhas'].map(p=>get(ref(db,p)).then(x=>x.val()||{}).catch(()=>({}))));
+  const senhaTag=(uid)=>sn[uid]&&sn[uid].provisoria===true?'<span class="ac-tag alerta" title="No próximo login a pessoa cria a senha dela">senha provisória</span>':'';
+  const btnSenha=(uid,u)=>sn[uid]&&sn[uid].provisoria===true?'':`<button class="btn-sm" onclick="pedirNovaSenha('${u}')">Pedir nova senha</button>`;
   const nomeEmp=(id)=>id?((emp[id]&&emp[id].info&&emp[id].info.nome)||id):'';
   const emailDe=(uid)=>(us[uid]&&us[uid].email)||(de[uid]&&de[uid].email)||(so[uid]&&so[uid].email)||'';
   const agora=Date.now();
@@ -8464,15 +8616,15 @@ async function renderAcessos(){
     : '<div class="empty-mini">Nenhum pedido de acesso.</div>';
   // quem tem acesso completo aparece só na lista de baixo, mesmo tendo prazo gravado aqui
   const dem=Object.entries(de).filter(([uid])=>ac[uid]!==true).sort((a,b)=>(b[1].criado||0)-(a[1].criado||0));
-  $id('ac-demos').innerHTML = dem.length ? dem.map(([uid,x])=>{ const u=esc(uid), ativo=ac[uid]==='demo'&&(x.expira||0)>agora; return `<div class="ac-row"><div class="ac-row-info"><b>${esc(x.nome?x.nome+' · ':'')}${esc(x.email||emailDe(uid))}<span class="ac-tag ${ativo?'on':'off'}">${ativo?'ativo':'encerrado'}</span>${_ultimoAcesso(us,uid)}</b><span>criado em ${_dataCurta(x.criado)} · ${ativo?'vale até':'venceu em'} ${_dataCurta(x.expira)}</span></div>
-      ${ativo?`<div class="mot-acts"><button class="btn-sm" onclick="virarCliente('${u}')">Virar cliente</button><button class="btn-sm" onclick="encerrarDemo('${u}')">Encerrar</button></div>`:''}</div>`; }).join('')
+  $id('ac-demos').innerHTML = dem.length ? dem.map(([uid,x])=>{ const u=esc(uid), ativo=ac[uid]==='demo'&&(x.expira||0)>agora; return `<div class="ac-row"><div class="ac-row-info"><b>${esc(x.nome?x.nome+' · ':'')}${esc(x.email||emailDe(uid))}<span class="ac-tag ${ativo?'on':'off'}">${ativo?'ativo':'encerrado'}</span>${_ultimoAcesso(us,uid)}${senhaTag(uid)}</b><span>criado em ${_dataCurta(x.criado)} · ${ativo?'vale até':'venceu em'} ${_dataCurta(x.expira)}</span></div>
+      ${ativo?`<div class="mot-acts"><button class="btn-sm" onclick="virarCliente('${u}')">Virar cliente</button>${btnSenha(uid,u)}<button class="btn-sm" onclick="encerrarDemo('${u}')">Encerrar</button></div>`:''}</div>`; }).join('')
     : '<div class="empty-mini">Nenhum acesso de demonstração ainda.</div>';
   const comp=Object.entries(ac).filter(([,v])=>v===true);
   $id('ac-completos').innerHTML = comp.length ? comp.map(([uid])=>{ const u=esc(uid), eu=uid===ADMIN_UID;
     const pz=(de[uid]&&de[uid].expira)||0;
     const selo = !pz ? '' : pz>agora ? `<span class="ac-tag on">teste até ${_dataCurta(pz)}</span>` : `<span class="ac-tag alerta">venceu em ${_dataCurta(pz)}</span>`;
-    return `<div class="ac-row"><div class="ac-row-info"><b>${esc(emailDe(uid)||uid)}${eu?'<span class="ac-tag on">você</span>':selo+_ultimoAcesso(us,uid)}</b><span>${esc(nomeEmp(eu?'principal':mem[uid])||'sem empresa')} · ${us[uid]&&us[uid].visto?'último acesso em '+_dataCurta(us[uid].visto):'sem registro de acesso'}</span></div>
-      ${eu?'':`<div class="mot-acts"><button class="btn-sm" onclick="trocarEmpresa('${u}')">${mem[uid]?'Trocar empresa':'Ligar à empresa'}</button><button class="btn-sm" onclick="prazoAcesso('${u}')">${pz?'Mudar prazo':'Pôr prazo'}</button><button class="btn-sm" onclick="tirarAcesso('${u}')">Tirar acesso</button></div>`}</div>`; }).join('')
+    return `<div class="ac-row"><div class="ac-row-info"><b>${esc(emailDe(uid)||uid)}${eu?'<span class="ac-tag on">você</span>':selo+_ultimoAcesso(us,uid)+senhaTag(uid)}</b><span>${esc(nomeEmp(eu?'principal':mem[uid])||'sem empresa')} · ${us[uid]&&us[uid].visto?'último acesso em '+_dataCurta(us[uid].visto):'sem registro de acesso'}</span></div>
+      ${eu?'':`<div class="mot-acts"><button class="btn-sm" onclick="trocarEmpresa('${u}')">${mem[uid]?'Trocar empresa':'Ligar à empresa'}</button><button class="btn-sm" onclick="prazoAcesso('${u}')">${pz?'Mudar prazo':'Pôr prazo'}</button>${btnSenha(uid,u)}<button class="btn-sm" onclick="tirarAcesso('${u}')">Tirar acesso</button></div>`}</div>`; }).join('')
     : '<div class="empty-mini">Ninguém com acesso completo.</div>';
   // CD de cada empresa (a principal primeiro)
   const eids=Object.keys(emp).sort((a,b)=>(a==='principal'?-1:b==='principal'?1:nomeEmp(a).localeCompare(nomeEmp(b))));
@@ -8591,6 +8743,148 @@ function ignorarSolicitacao(uid){ if(ehAdmin) _acaoAcesso({['solicitacoes/'+uid]
 window.ignorarSolicitacao=ignorarSolicitacao;
 function encerrarDemo(uid){ if(ehAdmin&&confirm('Encerrar este acesso de demonstração agora?')) _acaoAcesso({['acesso/'+uid]:null,['demos/'+uid+'/expira']:Date.now()},'Demonstração encerrada.'); }
 window.encerrarDemo=encerrarDemo;
+// ══════════════════════════════════════════════════════════════════════════
+// DUAS ETAPAS DO ADMINISTRADOR (12/12/2026) — código do aplicativo autenticador (TOTP)
+// ══════════════════════════════════════════════════════════════════════════
+// Precisa do Firebase Authentication com Identity Platform e do TOTP ligado no projeto.
+// O Firebase exige e-mail confirmado e senha digitada de novo antes de ligar.
+let _totpSecret=null;
+function _fatorTotp(u){ try{ return (multiFactor(u).enrolledFactors||[]).find(f=>f.factorId===TotpMultiFactorGenerator.FACTOR_ID)||null; }catch(e){ return null; } }
+function _f2Msg(t,tipo){ const m=$id('f2-msg'); if(m){ m.textContent=t; m.className='ac-msg'+(tipo?' '+tipo:''); } }
+function render2fa(etapa){
+  const box=$id('ac-2fa'), u=auth.currentUser; if(!box||!u) return;
+  const f=_fatorTotp(u), msg='<div class="ac-msg" id="f2-msg" role="status"></div>';
+  if(f){ _totpSecret=null; box.innerHTML=`<div class="ac-row"><div class="ac-row-info"><b>Ligado<span class="ac-tag on">duas etapas</span></b><span>${f.enrollmentTime?'Desde '+esc(new Date(f.enrollmentTime).toLocaleDateString('pt-BR'))+'. ':''}Cada login da sua conta pede a senha e o código do aplicativo.</span></div></div>`; return; }
+  if(etapa==='email'){
+    box.innerHTML=`<p class="f2-p">Primeiro confirme o seu e-mail: mandamos um link para <b>${esc(u.email||'')}</b>. Abra o link e depois toque em "Já confirmei".</p>
+      <div class="mot-acts"><button class="btn-sm" onclick="iniciar2fa()">Já confirmei</button><button class="btn-sm" onclick="iniciar2fa(true)">Mandar o link de novo</button><button class="btn-sm" onclick="render2fa()">Cancelar</button></div>${msg}`;
+    return;
+  }
+  if(etapa==='senha'){
+    box.innerHTML=`<div class="ac-campos f2-um"><label>Sua senha atual<input id="f2-senha" type="password" autocomplete="current-password" maxlength="128"></label></div>
+      <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" id="f2-cont" onclick="senha2fa()">Continuar</button><button class="btn-sm" onclick="render2fa()">Cancelar</button></div>${msg}`;
+    setTimeout(()=>{ const i=$id('f2-senha'); if(i) i.focus(); },50);
+    return;
+  }
+  if(etapa==='codigo'&&_totpSecret){
+    const url=_totpSecret.generateQrCodeUrl(u.email||'administrador','ROTAV3');
+    box.innerHTML=`<ol class="f2-passos">
+        <li>Instale o <b>Google Authenticator</b> (ou outro aplicativo autenticador) no celular.</li>
+        <li><a class="btn-sm" href="${esc(url)}">Abrir no aplicativo autenticador</a>
+          <span class="f2-p" style="display:block">Se não abrir, no aplicativo escolha "Inserir chave de configuração" e digite esta chave:</span>
+          <code class="f2-chave" id="f2-chave">${esc(_totpSecret.secretKey)}</code><button class="btn-sm" onclick="copiarChave2fa()">Copiar chave</button></li>
+        <li>Digite o código de 6 números que aparecer no aplicativo.</li>
+      </ol>
+      <div class="ac-campos f2-um"><label>Código do aplicativo<input id="f2-cod" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label></div>
+      <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" id="f2-conf" onclick="confirmar2fa()">Confirmar e ligar</button><button class="btn-sm" onclick="render2fa()">Cancelar</button></div>
+      <p class="f2-p">Guarde a chave num lugar seguro (por exemplo, numa nota do Gerenciador de Senhas do Google). Se perder o celular, é com ela que você põe o código num aparelho novo.</p>${msg}`;
+    return;
+  }
+  _totpSecret=null;
+  box.innerHTML=`<div class="ac-row"><div class="ac-row-info"><b>Desligado<span class="ac-tag alerta">só senha</span></b><span>Hoje quem souber a sua senha entra como administrador.</span></div></div>
+    <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" onclick="iniciar2fa()">Ligar duas etapas</button></div>${msg}`;
+}
+window.render2fa=render2fa;
+async function iniciar2fa(reenviar){
+  const u=auth.currentUser; if(!ehAdmin||!u) return;
+  const doEmail=!!$id('f2-msg')&&!!document.querySelector('#ac-2fa [onclick="iniciar2fa(true)"]');
+  try{ await reload(u); }catch(e){}
+  if(!u.emailVerified){
+    if(reenviar||!iniciar2fa.enviado){
+      try{ await sendEmailVerification(u); iniciar2fa.enviado=true; }
+      catch(e){ render2fa('email'); _f2Msg(e.code==='auth/too-many-requests'?'O Firebase segurou novos envios por alguns minutos. Confira a caixa de entrada e o spam.':'Não deu para mandar o link agora ('+(e.code||'erro')+').','err'); return; }
+    }
+    render2fa('email');
+    if(reenviar) _f2Msg('Link enviado de novo. Confira também o spam.','ok');
+    else if(doEmail) _f2Msg('O e-mail ainda não aparece como confirmado. Abra o link que chegou e tente de novo.','err');
+    return;
+  }
+  try{ await u.getIdToken(true); }catch(e){}
+  render2fa('senha');
+}
+window.iniciar2fa=iniciar2fa;
+async function senha2fa(){
+  const u=auth.currentUser, pw=($id('f2-senha')||{}).value||'', b=$id('f2-cont'); if(!u||!b) return;
+  if(!pw){ _f2Msg('Digite a sua senha.','err'); return; }
+  b.disabled=true; b.textContent='Conferindo…'; _f2Msg('');
+  try{
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email,pw));
+    const sessao=await multiFactor(u).getSession();
+    _totpSecret=await TotpMultiFactorGenerator.generateSecret(sessao);
+    render2fa('codigo');
+  }catch(e){
+    b.disabled=false; b.textContent='Continuar';
+    if(e.code==='auth/unverified-email'){ render2fa('email'); return; }
+    _f2Msg((e.code==='auth/wrong-password'||e.code==='auth/invalid-credential'||e.code==='auth/invalid-login-credentials') ? 'Senha incorreta.'
+      : e.code==='auth/too-many-requests' ? 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'
+      : e.code==='auth/network-request-failed' ? 'Sem conexão com a internet. Verifique e tente de novo.'
+      : 'O Firebase ainda não está pronto para as duas etapas: falta ligar o Identity Platform e o TOTP no projeto ('+(e.code||'erro')+').','err');
+  }
+}
+window.senha2fa=senha2fa;
+async function confirmar2fa(){
+  const u=auth.currentUser, cod=(($id('f2-cod')||{}).value||'').replace(/\D/g,''), b=$id('f2-conf');
+  if(!u||!_totpSecret||!b) return;
+  if(cod.length!==6){ _f2Msg('Digite os 6 números do aplicativo.','err'); return; }
+  b.disabled=true; b.textContent='Ligando…'; _f2Msg('');
+  try{
+    await multiFactor(u).enroll(TotpMultiFactorGenerator.assertionForEnrollment(_totpSecret,cod),'Aplicativo autenticador');
+    _totpSecret=null; render2fa();
+    _toast('Duas etapas ligadas. No próximo login o sistema pede o código.');
+  }catch(e){
+    b.disabled=false; b.textContent='Confirmar e ligar';
+    _f2Msg(e.code==='auth/invalid-verification-code' ? 'Código errado. Digite o código que aparece agora no aplicativo (ele muda a cada 30 segundos).'
+      : e.code==='auth/requires-recent-login' ? 'Passou tempo demais. Toque em Cancelar e comece de novo.'
+      : 'Não deu para ligar agora ('+(e.code||'erro')+').','err');
+  }
+}
+window.confirmar2fa=confirmar2fa;
+async function copiarChave2fa(){ if(!_totpSecret) return; try{ await navigator.clipboard.writeText(_totpSecret.secretKey); _toast('Chave copiada.'); }catch(e){ prompt('Copie a chave:',_totpSecret.secretKey); } }
+window.copiarChave2fa=copiarChave2fa;
+// ── Alertas de segurança (gravados pelo servidor em seguranca/eventos/<AAAA-MM>/) ──
+function _resumoUA(ua){
+  ua=String(ua||'');
+  const so=/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)?'iPhone ou iPad':/Windows/.test(ua)?'Windows':/Mac OS/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':'sistema desconhecido';
+  const nav=/Edg\//.test(ua)?'Edge':/OPR\//.test(ua)?'Opera':/SamsungBrowser/.test(ua)?'Samsung Internet':/Chrome\//.test(ua)?'Chrome':/Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'navegador';
+  return nav+' no '+so;
+}
+const _SEG_TXT={
+  ip_bloqueado:(e)=>`IP ${esc(e.ip||'?')} bloqueado por ${esc(String(e.minutos||15))} minutos depois de ${esc(String(e.falhas||'?'))} tentativas com login ou chave inválidos.`,
+  admin_aparelho_novo:(e)=>`A sua conta entrou num navegador novo: ${esc(_resumoUA(e.ua))}, IP ${esc(e.ip||'?')}. Se não foi você, troque a senha agora.`,
+};
+function _eventosSeg(ev){
+  const lista=[];
+  for(const mes of Object.values(ev||{})) if(mes&&typeof mes==='object') for(const e of Object.values(mes)) if(e&&typeof e==='object'&&e.tipo) lista.push(e);
+  return lista.sort((a,b)=>(+b.em||0)-(+a.em||0));
+}
+async function renderSeg(){
+  const box=$id('ac-seg'); if(!box) return;
+  let ev;
+  try{ ev=(await get(ref(db,'seguranca/eventos'))).val()||{}; }
+  catch(e){ box.innerHTML='<div class="empty-mini">Os alertas aparecem aqui depois que as regras novas do banco forem coladas no Firebase.</div>'; return; }
+  const lista=_eventosSeg(ev);
+  box.innerHTML = lista.length ? lista.slice(0,30).map(e=>`<div class="ac-row"><div class="ac-row-info"><b>${(_SEG_TXT[e.tipo]||(()=>esc(String(e.tipo))))(e)}</b><span>${e.em?esc(new Date(+e.em).toLocaleString('pt-BR')):''}</span></div></div>`).join('')
+    : '<div class="empty-mini">Nenhum alerta. Quando alguém errar o login muitas vezes ou a sua conta entrar num navegador novo, aparece aqui.</div>';
+  try{ localStorage.setItem('rv3_seg_visto',String(Date.now())); }catch(e){}
+  $id('sb-acessos').classList.remove('tem-alerta');
+}
+// ponto vermelho em "Acessos" quando há alerta que o administrador ainda não viu
+async function _avisoSeguranca(){
+  try{
+    const lista=_eventosSeg((await get(ref(db,'seguranca/eventos'))).val()||{});
+    let visto=0; try{ visto=+(localStorage.getItem('rv3_seg_visto')||0); }catch(e){}
+    $id('sb-acessos').classList.toggle('tem-alerta', !!lista.length && (+lista[0].em||0)>visto);
+  }catch(e){}
+}
+// Pede a troca da senha no próximo login (ex.: contas criadas antes de 12/12/2026, quando a
+// senha digitada ficava lembrada e se repetia). A pessoa precisa saber a senha atual para entrar.
+async function pedirNovaSenha(uid){
+  if(!ehAdmin||uid===ADMIN_UID) return;
+  if(!confirm('No próximo login esta pessoa vai ter de criar uma senha nova. Continuar?')) return;
+  try{ await set(ref(db,'senhas/'+uid),{provisoria:true,em:serverTimestamp()}); _toast('Pronto: no próximo login a pessoa cria uma senha nova.'); renderAcessos(); }
+  catch(e){ _toast('Não deu para marcar: as regras do banco ainda não têm o nó "senhas". Cole as regras novas no Firebase.'); }
+}
+window.pedirNovaSenha=pedirNovaSenha;
 function tirarAcesso(uid){ if(ehAdmin&&confirm('Tirar o acesso desta pessoa? Ela deixa de ver os dados da operação.')) _acaoAcesso({['acesso/'+uid]:null,['membros/'+uid]:null},'Acesso retirado.'); }
 window.tirarAcesso=tirarAcesso;
 // Demonstração que fechou: vira cliente com área própria e leva as notas e rotas que importou

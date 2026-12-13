@@ -2,7 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'self'; object-src 'none'; form-action 'self'">
+<!-- Segurança (12/12/2026): a CSP diz de onde a página pode carregar script, estilo, imagem e conexão.
+     Um site novo que a página precise usar tem de entrar aqui, ou o navegador recusa. O GitHub Pages
+     não deixa pôr cabeçalhos, então vai em <meta>; por isso a proteção contra ser aberta dentro de
+     outro site (frame-ancestors não vale em <meta>) é feita pelo bloco "anti-quadro" logo abaixo. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://www.gstatic.com; worker-src 'self'; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<style id="anti-quadro">html{display:none!important}</style>
+<script>(function(){var h=(location.hash||"").replace(/^#/,""),demo=h==="demo"||h.indexOf("demo=")===0;if(window.self===window.top||demo){var aq=document.getElementById("anti-quadro");aq.parentNode.removeChild(aq);}else{try{window.top.location=window.self.location.href;}catch(e){}}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
