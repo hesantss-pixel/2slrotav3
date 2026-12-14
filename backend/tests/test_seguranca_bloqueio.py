@@ -149,17 +149,30 @@ class TestAlarme(unittest.TestCase):
 
     def test_email_so_com_tudo_configurado_e_um_por_10_minutos(self):
         t = datetime(2026, 12, 12, 15, 0, tzinfo=timezone.utc)
-        with mock.patch.object(seguranca.smtplib, "SMTP_SSL") as smtp:
-            seguranca.Alarme(BancoLigado()).registrar("ip_bloqueado", {"ip": "1"}, agora=t, em_segundo_plano=False)
-            smtp.assert_not_called()
-            a = seguranca.Alarme(BancoLigado(), "robo@gmail.com", "senha-app", "dono@gmail.com")
-            a.registrar("ip_bloqueado", {"ip": "1"}, agora=t, em_segundo_plano=False)
-            a.registrar("ip_bloqueado", {"ip": "2"}, agora=t, em_segundo_plano=False)
-            self.assertEqual(smtp.call_count, 1)
-            msg = smtp.return_value.__enter__.return_value.send_message.call_args[0][0]
-            self.assertEqual(msg["To"], "dono@gmail.com")
-            self.assertIn("IP bloqueado", msg["Subject"])
-            self.assertIn("O IP 1 foi bloqueado", msg.get_content())
+        enviados = []
+
+        class CorreioFalso:
+            def __init__(self, ligado=True):
+                self._l = ligado
+
+            def ligado(self):
+                return self._l
+
+            def enviar(self, para, assunto, texto, anexos=None, chave_unica=""):
+                enviados.append((para, assunto, texto))
+                return True, "ok"
+        seguranca.Alarme(BancoLigado()).registrar("ip_bloqueado", {"ip": "1"}, agora=t, em_segundo_plano=False)
+        seguranca.Alarme(BancoLigado(), CorreioFalso(False), "dono@gmail.com").registrar("ip_bloqueado", {"ip": "1"}, agora=t, em_segundo_plano=False)
+        seguranca.Alarme(BancoLigado(), CorreioFalso(), "").registrar("ip_bloqueado", {"ip": "1"}, agora=t, em_segundo_plano=False)
+        self.assertEqual(enviados, [])            # sem envio configurado ou sem destinatário: só grava
+        a = seguranca.Alarme(BancoLigado(), CorreioFalso(), "dono@gmail.com")
+        a.registrar("ip_bloqueado", {"ip": "1"}, agora=t, em_segundo_plano=False)
+        a.registrar("ip_bloqueado", {"ip": "2"}, agora=t, em_segundo_plano=False)
+        self.assertEqual(len(enviados), 1)        # um por tipo a cada 10 minutos
+        para, assunto, texto = enviados[0]
+        self.assertEqual(para, "dono@gmail.com")
+        self.assertIn("IP bloqueado", assunto)
+        self.assertIn("O IP 1 foi bloqueado", texto)
 
     def test_aparelho_novo_do_administrador(self):
         b = BancoLigado()

@@ -29,7 +29,7 @@ async function tentar(p, itens) {
   const b = await chromium.launch();
   // ── index.html ──
   const S = await open(b, 'index.html', 1280, 800, VIGIA);
-  await S.p.route(/evil\.example\.com|firebaseio\.com|firebasedatabase\.app|identitytoolkit|securetoken|www\.googleapis|apis\.google|cdnjs\.cloudflare\.com\/ajax\/libs\/pdf/, (r) => r.abort());
+  await S.p.route(/evil\.example\.com|www\.google\.com|gstatic\.com\/recaptcha|firebaseio\.com|firebasedatabase\.app|identitytoolkit|securetoken|www\.googleapis|apis\.google|cdnjs\.cloudflare\.com\/ajax\/libs\/pdf/, (r) => r.abort());
   const blobWorker = await S.p.evaluate(() => URL.createObjectURL(new Blob(['self.close()'], { type: 'text/javascript' })));
   const liberados = [
     ['fetch', 'https://rotainteligente2sl-production.up.railway.app/status'],
@@ -51,13 +51,16 @@ async function tentar(p, itens) {
     ['style', 'https://fonts.googleapis.com/css2?family=Inter'],
     ['worker', blobWorker],
     ['fetch', 'legal/versoes.json'],
+    // proteção contra robôs do Firebase (reCAPTCHA), pronta para quando for ligada no console
+    ['script', 'https://www.google.com/recaptcha/enterprise.js?render=x'],
+    ['script', 'https://www.gstatic.com/recaptcha/releases/x/recaptcha__pt_br.js'],
   ];
   const r1 = await tentar(S.p, liberados);
   ok(r1.length === 0, 'index.html: tudo o que o sistema usa passa pela CSP: ' + JSON.stringify(r1));
-  const r2 = await tentar(S.p, [['fetch', 'https://evil.example.com/roubo'], ['script', 'https://evil.example.com/x.js']]);
-  ok(r2.some((x) => /connect-src.*evil/.test(x)) && r2.some((x) => /script-src.*evil/.test(x)), 'index.html: conexão e script de um site estranho são recusados: ' + JSON.stringify(r2));
+  const r2 = await tentar(S.p, [['fetch', 'https://evil.example.com/roubo'], ['script', 'https://evil.example.com/x.js'], ['script', 'https://www.google.com/outra-coisa.js']]);
+  ok(r2.some((x) => /connect-src.*evil/.test(x)) && r2.some((x) => /script-src.*evil/.test(x)) && r2.some((x) => /script-src.*google\.com\/outra/.test(x)), 'index.html: conexão e script de um site estranho são recusados: ' + JSON.stringify(r2));
   ok(await S.p.evaluate(() => getComputedStyle(document.documentElement).display !== 'none' && !document.getElementById('anti-quadro')), 'index.html aberta direto: aparece normalmente');
-  const recusas = S.errs.filter((e) => /Content Security Policy/i.test(e) && !/evil\.example/.test(e));
+  const recusas = S.errs.filter((e) => /Content Security Policy/i.test(e) && !/evil\.example|outra-coisa/.test(e));
   ok(!recusas.length, 'index.html: nenhuma recusa da CSP no carregamento do sistema: ' + JSON.stringify(recusas.slice(0, 3)));
 
   // eval/new Function: conferido por um <script> posto no fim do <head>, antes de qualquer

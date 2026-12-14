@@ -39,6 +39,8 @@ import km_rastro
 import encaixe
 import registros
 import seguranca
+import correio
+import backup
 import entrada
 import entrada_email
 import geocode_google
@@ -83,7 +85,7 @@ _proteger_logs()
 
 # Segredos que podem aparecer dentro de mensagens de erro: a chave do banco vai na URL
 # (?auth=...), e o requests repete a URL inteira quando a conexão falha.
-_SEGREDOS = ("FIREBASE_SECRET", "GROQ_API_KEY", "ENTRADA_EMAIL_SENHA", "TOTVS_PASSWORD")
+_SEGREDOS = ("FIREBASE_SECRET", "GROQ_API_KEY", "ENTRADA_EMAIL_SENHA", "TOTVS_PASSWORD", "RESEND_API_KEY", "BACKUP_SENHA")
 
 
 def sem_segredo(texto: str) -> str:
@@ -262,9 +264,12 @@ EMAIL_SENHA = os.getenv("ENTRADA_EMAIL_SENHA", "").replace(" ", "")
 EMAIL_IMAP = os.getenv("ENTRADA_EMAIL_IMAP", "imap.gmail.com").strip()
 EMAIL_INTERVALO = int(os.getenv("ENTRADA_EMAIL_INTERVALO", "60") or 60)
 MAX_ENTRADA_BYTES = 20 * 1024 * 1024
-# Alerta de algo estranho (seguranca.py): grava em seguranca/eventos e, com ALERTA_EMAIL_PARA,
-# manda e-mail pelo mesmo Gmail da entrada automática (precisa da senha de app dele).
-ALARME = seguranca.Alarme(BANCO, EMAIL_USUARIO, EMAIL_SENHA, os.getenv("ALERTA_EMAIL_PARA", "").strip())
+# E-mail do servidor (correio.py): Resend por HTTPS (RESEND_API_KEY), porque o Railway Hobby
+# bloqueia SMTP; sem ele, tenta o Gmail da entrada automática por SMTP (só no plano Pro).
+CORREIO = correio.Correio(os.getenv("RESEND_API_KEY", ""), os.getenv("RESEND_DE", ""), EMAIL_USUARIO, EMAIL_SENHA)
+ALERTA_PARA = os.getenv("ALERTA_EMAIL_PARA", "").strip()
+# Alerta de algo estranho (seguranca.py): grava em seguranca/eventos e, com ALERTA_EMAIL_PARA, manda e-mail.
+ALARME = seguranca.Alarme(BANCO, CORREIO, ALERTA_PARA)
 
 
 def exigir_chave_api(authorization: Optional[str] = Header(None)) -> str:
@@ -296,6 +301,17 @@ def exigir_empresa(authorization: Optional[str] = Header(None)) -> str:
     if not eid:
         raise HTTPException(status_code=403, detail="Usuário sem empresa cadastrada.")
     return eid
+
+
+@app.on_event("startup")
+def _ligar_backup():
+    """Cópia diária do banco por e-mail, trancada com BACKUP_SENHA (backup.py)."""
+    try:
+        hora = min(23, max(0, int(os.getenv("BACKUP_HORA", "3") or 3)))
+    except ValueError:
+        hora = 3
+    backup.iniciar(BANCO, CORREIO, os.getenv("BACKUP_EMAIL_PARA", "").strip() or ALERTA_PARA,
+                   os.getenv("BACKUP_SENHA", ""), hora)
 
 
 @app.on_event("startup")
@@ -354,9 +370,9 @@ def _limite_conta(quem: tuple[str, str], acao: str, maximo: int, janela_s: int =
 
 
 class Deposito(BaseModel):
-    lat:  float
-    lng:  float
-    nome: str = "Centro de distribuição"
+    lat:  float = Field(..., ge=-90, le=90)
+    lng:  float = Field(..., ge=-180, le=180)
+    nome: str = Field("Centro de distribuição", max_length=120)
 
 
 # ── Chaves de sessão chat (em memória; escala horizontal requer Redis) ────────
@@ -375,11 +391,11 @@ def _get_session(sid: str) -> GeminiChat:
 # ── Schemas Pydantic ──────────────────────────────────────────────────────────
 
 class Veiculo(BaseModel):
-    id:     str
-    nome:   str
-    capKg:  float
+    id:     str = Field(..., max_length=80)
+    nome:   str = Field(..., max_length=120)
+    capKg:  float = Field(..., ge=0, le=100000)
     capM3:  Optional[float] = Field(None, ge=0, le=200)   # volume útil do baú (m³); sem ele o volume não limita
-    maxPed: int = 10
+    maxPed: int = Field(10, ge=0, le=5000)
     # frota do dia: custo de usar o veículo (segundos de rota) e comprimento do baú por dentro (cm)
     custoFixo: int = Field(0, ge=0, le=100000)
     compCm:    Optional[float] = Field(None, ge=0, le=5000)
@@ -394,20 +410,20 @@ class SolveRequest(BaseModel):
     model_config = {"extra": "ignore"}
 
     veiculos:     Optional[list[Veiculo]] = Field(None, max_length=40)
-    time_limit_s: int = 30
-    pedidos:      Optional[list[dict]] = None
+    time_limit_s: int = Field(30, ge=1, le=60)        # a tela manda 30 (ou 10); mais que isso prende o servidor
+    pedidos:      Optional[list[dict]] = Field(None, max_length=10000)
     deposito:     Optional[Deposito] = None
     # Hora de saída do CD em minutos desde a meia-noite (ex.: 420 = 07:00).
     # Com ela, os pedidos com janela_ini/janela_fim respeitam o horário.
-    hora_saida:   Optional[int] = None
+    hora_saida:   Optional[int] = Field(None, ge=0, le=2880)
     volta:        bool = False   # True = a rota volta ao CD no fim
     fator_tempo:  float = Field(1.0, ge=0.5, le=3.0)   # calibração: tempo real ÷ planejado
     analise:      bool = True   # texto da IA sobre as rotas; a tela não usa e manda False (mais rápido)
 
     # Campos legado (frontend antigo)
-    capacidade_kg: Optional[float] = None
-    max_paradas:   Optional[int]   = None
-    veiculo:       Optional[str]   = None
+    capacidade_kg: Optional[float] = Field(None, ge=0, le=100000)
+    max_paradas:   Optional[int]   = Field(None, ge=0, le=5000)
+    veiculo:       Optional[str]   = Field(None, max_length=120)
 
     def frota(self) -> list[Veiculo]:
         if self.veiculos:
@@ -430,7 +446,7 @@ class ChatRequest(BaseModel):
     # Contexto opcional para atualizar o agente antes de responder
     rotas:      Optional[list[dict]] = Field(None, max_length=60)
     veiculo:    Optional[str] = Field(None, max_length=80)
-    cap_kg:     Optional[int] = None
+    cap_kg:     Optional[int] = Field(None, ge=0, le=100000)
     pedidos:    Optional[list[dict]] = Field(None, max_length=5000)
 
 class SyncRequest(BaseModel):
@@ -441,9 +457,9 @@ class AvaliarRequest(BaseModel):
     """Rota na ordem escolhida pelo usuário: cada pedido com lat/lng e, se tiver,
     janela_ini/janela_fim em minutos desde a meia-noite."""
     model_config = {"extra": "ignore"}
-    pedidos:    list[dict]
+    pedidos:    list[dict] = Field(..., max_length=1000)   # a rota tem até MAX_PARADAS_AVALIAR (conferido abaixo)
     deposito:   Optional[Deposito] = None
-    hora_saida: Optional[int] = None
+    hora_saida: Optional[int] = Field(None, ge=0, le=2880)
     volta:      bool = False
     fator_tempo: float = Field(1.0, ge=0.5, le=3.0)
 
@@ -452,20 +468,20 @@ class SugerirColetaRequest(BaseModel):
     """Coleta nova e os veículos em rota (posição atual, carga a bordo e paradas que faltam)."""
     model_config = {"extra": "ignore"}
     coleta:      dict
-    veiculos:    list[dict] = Field(default_factory=list)
+    veiculos:    list[dict] = Field(default_factory=list, max_length=200)
     fator_tempo: float = Field(1.0, ge=0.5, le=3.0)
 
 
 class KmRastroRequest(BaseModel):
     """Rastro do GPS do motorista: [{lat, lng, t (ms), acc (m)}]."""
     model_config = {"extra": "ignore"}
-    pontos: list[dict]
+    pontos: list[dict] = Field(..., max_length=20000)
 
 
 class TracadoRequest(BaseModel):
     """Pontos na ordem da rota, saindo do centro de distribuição (e voltando, se a rota volta)."""
     model_config = {"extra": "ignore"}
-    pontos: list[dict]
+    pontos: list[dict] = Field(..., max_length=1000)
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
@@ -487,6 +503,32 @@ def componentes() -> dict:
                         "assistente": conferir_assistente(),
                         "leitura_de_nf": nf}
     return _componentes
+
+
+@app.get("/backup")
+def baixar_backup(request: Request, uid: str = Depends(exigir_admin)):
+    """Cópia do banco agora (sem as fotos do motorista), em .json para importar no console do
+    Firebase. Só o administrador; cada download vira um alerta de segurança."""
+    from fastapi.responses import Response
+    _limite_conta((uid, "completo"), "backup", 10)
+    if not BANCO.ligado():
+        raise HTTPException(status_code=503, detail="Cópia indisponível: o servidor está sem o acesso ao banco.")
+    try:
+        dados = backup.copiar(BANCO)
+    except entrada.ErroBanco:
+        raise HTTPException(status_code=503, detail="Banco indisponível. Tente de novo em instantes.")
+    corpo = backup.para_json(dados)
+    cliente = getattr(request, "client", None)
+    ip, _ = registros.ip_da_requisicao(dict(request.headers), cliente.host if cliente else "")
+    try:
+        BANCO.atualizar("seguranca/backup", {"manual": {"em": {".sv": "timestamp"}, "bytes": len(corpo), "ip": ip}})
+    except entrada.ErroBanco:
+        pass
+    ALARME.registrar("backup_baixado", {"ip": ip, "ua": request.headers.get("user-agent", "")[:300]}, repetir_apos=60)
+    from datetime import datetime, timezone
+    dia = backup._dia(datetime.now(timezone.utc))
+    return Response(content=corpo, media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="rotav3-backup-{dia}.json"'})
 
 
 @app.get("/status")
@@ -716,7 +758,7 @@ def sugerir_coleta(body: SugerirColetaRequest, quem: tuple = Depends(exigir_logi
 
 class RegistroRequest(BaseModel):
     model_config = {"extra": "ignore"}
-    tipo:   str
+    tipo:   str = Field(..., max_length=20)
     chaves: list[str] = Field(default_factory=list, max_length=4)
     aparelho: str = Field(default="", max_length=40)   # código aleatório do navegador (alerta de aparelho novo)
 
@@ -928,7 +970,7 @@ def sync_totvs(uid: str = Depends(exigir_admin)):
 # ── Entrada automática: configuração (tela) e recebimento (sistemas) ─────────
 
 class GerarRequest(BaseModel):
-    qual: str   # "chave" ou "email"
+    qual: str = Field(..., max_length=10)   # "chave" ou "email"
 
 
 @app.get("/integracao")
@@ -1010,8 +1052,8 @@ async def entrada_xml(request: Request, tipo: str = "entrega", eid: str = Depend
 
 class EntradaPedidos(BaseModel):
     model_config = {"extra": "ignore"}
-    pedidos: list[dict]
-    tipo: str = "entrega"
+    pedidos: list[dict] = Field(..., max_length=5000)   # só os primeiros MAX_PEDIDOS_POR_ENVIO entram
+    tipo: str = Field("entrega", max_length=20)
 
 
 @app.post("/entrada/pedidos")

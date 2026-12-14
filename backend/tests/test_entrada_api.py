@@ -67,6 +67,12 @@ def _instalar_substitutos():
         def __init__(self, content, status_code=200):
             self.content, self.status_code, self.headers = content, status_code, {}
     respostas.JSONResponse = JSONResponse
+
+    class Response:
+        def __init__(self, content=b"", media_type=None, headers=None, status_code=200):
+            self.body, self.media_type, self.status_code = content, media_type, status_code
+            self.headers = dict(headers or {})
+    respostas.Response = Response
     sys.modules.update({"fastapi": fa, "fastapi.middleware": types.ModuleType("fastapi.middleware"),
                         "fastapi.middleware.cors": cors, "fastapi.responses": respostas})
     ga = types.ModuleType("groq_agent")

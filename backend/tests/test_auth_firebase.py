@@ -170,7 +170,7 @@ class TesteRotasProtegidas(unittest.TestCase):
         # ar) e /health (o Railway chama antes de pôr um deploy novo no ar, sem login)
         self.assertEqual(sorted(abertas), ["health", "status"], f"rotas sem login: {abertas}")
         # o que lê ou grava o banco direto é só do administrador (empresa principal)
-        self.assertEqual(sorted(protegidas), sorted(["listar_pedidos", "upload_nf", "sync_totvs"]))
+        self.assertEqual(sorted(protegidas), sorted(["listar_pedidos", "upload_nf", "sync_totvs", "baixar_backup"]))
         # a conta de demonstração só calcula rota, mede a rota ajustada, pede o traçado pelas
         # ruas, localiza endereço (Google, com limite por dia), conversa com a IA e pede
         # sugestão de veículo para encaixar coleta (05/12/2026): nenhuma grava o banco

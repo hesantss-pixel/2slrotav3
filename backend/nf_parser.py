@@ -361,9 +361,43 @@ def parse_pdf(content: bytes, filename: str = "") -> list[dict]:
 
 # ── Dispatcher ────────────────────────────────────────────────────────────────
 
-def parse_file(filename: str, content: bytes) -> list[dict]:
-    """Escolhe o parser por extensão."""
+# Restrinja uploads (14/12/2026): além da extensão, o começo do arquivo tem de bater com o tipo.
+# Um .xlsx é um zip: o tamanho aberto também é conferido, para um zip-bomba não travar o servidor.
+MAX_XLSX_ABERTO = 200 * 1024 * 1024
+MAX_XLSX_ARQUIVOS = 2000
+
+
+def conferir_conteudo(filename: str, content: bytes) -> None:
+    """Levanta ValueError se o conteúdo não for do tipo que a extensão diz."""
     name = (filename or "").lower()
+    inicio = bytes(content[:4096])
+    if name.endswith(".pdf"):
+        if b"%PDF-" not in content[:1024]:
+            raise ValueError(f"O arquivo não é um PDF de verdade: {filename}")
+    elif name.endswith((".xlsx", ".xlsm")):
+        if not inicio.startswith(b"PK\x03\x04"):
+            raise ValueError(f"O arquivo não é uma planilha .xlsx de verdade: {filename}")
+        import io
+        import zipfile
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as z:
+                infos = z.infolist()
+        except zipfile.BadZipFile:
+            raise ValueError(f"Planilha danificada: {filename}")
+        if len(infos) > MAX_XLSX_ARQUIVOS or sum(i.file_size for i in infos) > MAX_XLSX_ABERTO:
+            raise ValueError(f"Planilha grande demais depois de aberta: {filename}")
+    elif name.endswith(".xml"):
+        if not inicio.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<"):
+            raise ValueError(f"O arquivo não é um XML de verdade: {filename}")
+    elif name.endswith((".csv", ".txt")):
+        if b"\x00" in inicio:
+            raise ValueError(f"O arquivo não é texto (CSV): {filename}")
+
+
+def parse_file(filename: str, content: bytes) -> list[dict]:
+    """Escolhe o parser por extensão, depois de conferir que o conteúdo é mesmo daquele tipo."""
+    name = (filename or "").lower()
+    conferir_conteudo(filename, content)
     if name.endswith(".xml"):
         return parse_xml(content, filename)
     if name.endswith(".csv") or name.endswith(".txt"):

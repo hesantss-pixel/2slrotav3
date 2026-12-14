@@ -964,6 +964,48 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
+## Segurança: 20 travas antes de lançar, cópia do banco e e-mail pelo Resend (14/12/2026)
+
+Segunda lista ("20 travas de segurança pra pedir pro Claude antes de lançar seu app"). Já estavam
+cobertos (pela revisão de 12/12 ou antes): chaves escondidas (só a identificação do Firebase e a chave
+dos mapas ficam no código), Git sem segredo (os 263 commits varridos de novo), chave pública do banco
+na tela e segredo só no Railway, regras do banco no lugar do RLS, login conferido no servidor,
+registros só para o administrador, empresa A sem acesso à B, sem cookie de sessão (o login vai no
+cabeçalho), senhas com hash no Firebase (o sistema nunca guarda senha), limite de tentativas, sem
+SQL, texto do usuário escapado, cabeçalhos, HTTPS e dependências. O que mudou:
+
+- **Cópia do banco (backup), `backend/backup.py`.** O plano grátis do Firebase não tem backup.
+  - **Cópia diária automática** por e-mail, a partir das 3 h de Brasília (`BACKUP_HORA`), **sem as
+    fotos do motorista** (são a parte pesada e baixá-las todo dia gastaria a cota de 10 GB/mês do
+    plano grátis). O arquivo `.rv3` vai **trancado** com `BACKUP_SENHA` (AES-256-GCM, chave pela senha
+    com PBKDF2-SHA256): quem só tiver o e-mail não lê os dados dos clientes. Sem `BACKUP_SENHA` o
+    servidor não manda a cópia. Precisa também de `RESEND_API_KEY` e de `BACKUP_EMAIL_PARA` (ou
+    `ALERTA_EMAIL_PARA`).
+  - **Acessos → Cópia do banco:** mostra se a cópia diária está ligada (e o que falta), a última
+    enviada e a última baixada; avisa se passar 7 dias sem cópia. **Baixar cópia agora** devolve o
+    `.json` pronto para importar (e vira alerta de segurança). **Abrir cópia que chegou por e-mail**
+    destranca o `.rv3` no próprio navegador com a senha e baixa o `.json`.
+  - Para voltar: console do Firebase → Realtime Database → ⋮ → Importar JSON (na raiz troca tudo).
+- **E-mail pelo Resend (`backend/correio.py`).** O Railway no plano Hobby bloqueia SMTP (portas 25,
+  465 e 587; só o plano Pro libera), então os alertas de 12/12 não chegariam por e-mail. O servidor
+  agora envia pelo Resend, por HTTPS: `RESEND_API_KEY` no Railway. Sem domínio verificado, o Resend
+  só entrega para o e-mail da própria conta do Resend (sai de `onboarding@resend.dev`), que é
+  exatamente o caso dos alertas e da cópia. Sem a chave, tenta o SMTP do Gmail (funciona no plano Pro).
+- **Valide toda entrada:** limites em todos os pedidos ao servidor (tempo do motor de rotas de 1 a
+  60 s, até 10.000 pedidos por roteirização, coordenadas válidas, nomes até 120 caracteres, listas
+  com teto). `backend/tests/test_validacao.py`.
+- **Restrinja uploads:** além da extensão, o começo do arquivo tem de bater com o tipo (PDF, planilha,
+  XML, CSV), e a planilha `.xlsx` (que é um zip) não pode passar de 200 MB aberta (zip-bomba).
+- **Proteção contra robôs:** o login já tem o freio do Firebase, o servidor bloqueia quem erra muito
+  e os formulários da página de vendas têm o campo-isca. A tela já deixa passar o reCAPTCHA do Google
+  (CSP), para ligar a proteção contra robôs do Firebase (Identity Platform → reCAPTCHA, primeiro em
+  modo de auditoria) sem mexer no código.
+
+Variáveis novas no Railway: `RESEND_API_KEY`, `BACKUP_SENHA` (segredos: saem do log),
+`BACKUP_EMAIL_PARA` (opcional), `RESEND_DE` (opcional), `BACKUP_HORA` (opcional).
+Testes: `tests/tela/t_backup.js` (o `.rv3` do servidor é aberto no navegador),
+`backend/tests/test_backup.py`, `backend/tests/test_validacao.py`.
+
 ## Segurança: os 20 pontos para ninguém invadir o sistema (12/12/2026)
 
 Revisão pela lista "20 coisas pra pedir pro Claude pra nenhum hacker invadir o seu app". O que mudou:
@@ -995,8 +1037,9 @@ Revisão pela lista "20 coisas pra pedir pro Claude pra nenhum hacker invadir o 
   bloqueado e cada entrada do administrador num navegador novo (cada navegador do administrador guarda
   um código aleatório; só o resumo dele vai para o banco). Aparecem em Acessos → "Alertas de
   segurança", com ponto vermelho no menu quando há alerta não visto. Com `ALERTA_EMAIL_PARA` no
-  Railway (e o Gmail da entrada automática configurado), também chega por e-mail (no máximo um por
-  tipo a cada 10 minutos).
+  Railway e o envio de e-mail configurado, também chega por e-mail (no máximo um por tipo a cada
+  10 minutos). **Correção de 14/12:** o Railway no plano Hobby bloqueia SMTP, então o envio passou
+  para o Resend (`RESEND_API_KEY`, veja a seção de 14/12).
 - **Cabeçalhos de segurança:** o servidor manda `Strict-Transport-Security` (só HTTPS por 1 ano),
   `Content-Security-Policy` (nada de página, script ou quadro), `Permissions-Policy`,
   `Cross-Origin-Opener-Policy`, além dos de antes. A tela (`index.html`) e a do motorista têm CSP com a
@@ -1851,7 +1894,7 @@ troque `BACKEND_URL` no `index.html`.
   O script sobe o servidor local na porta 8771 e roda tudo; `./rodar.sh t_demo` roda uma só.
   As suítes `t_hero` e `t_oferta` são da página de vendas: passe o caminho dela em
   `PAGINA_VENDAS=/caminho/p-ginadevendasv3 ./rodar.sh`, senão são puladas.
-  Hoje são 1831 verificações em 70 suítes do sistema (12/12/2026). Nenhuma chama a internet: o Firebase é simulado
+  Hoje são 1844 verificações em 71 suítes do sistema (14/12/2026). Nenhuma chama a internet: o Firebase é simulado
   (`tests/tela/fakefb`), o Leaflet vem de `tests/tela/vendor` e ViaCEP/Nominatim/OSRM são cortados.
   `t_xss.js` é a trava de segurança: falha se alguém tirar o `esc()` de um texto que vem de fora.
   `t_tracado.js` confere o traçado pelas ruas: o decodificador contra uma resposta real do OSRM

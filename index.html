@@ -6,7 +6,7 @@
      Um site novo que a página precise usar tem de entrar aqui, ou o navegador recusa. O GitHub Pages
      não deixa pôr cabeçalhos, então vai em <meta>; por isso a proteção contra ser aberta dentro de
      outro site (frame-ancestors não vale em <meta>) é feita pelo bloco "anti-quadro" logo abaixo. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.sheetjs.com https://apis.google.com https://*.firebaseio.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://rotainteligente2sl-production.up.railway.app https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://tile.googleapis.com https://viacep.com.br https://nominatim.openstreetmap.org https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; frame-src https://slog-pedidos.firebaseapp.com; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://cdn.sheetjs.com https://apis.google.com https://*.firebaseio.com https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://rotainteligente2sl-production.up.railway.app https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://tile.googleapis.com https://viacep.com.br https://nominatim.openstreetmap.org https://cdnjs.cloudflare.com https://www.google.com/recaptcha/; worker-src 'self' blob: https://cdnjs.cloudflare.com; frame-src https://slog-pedidos.firebaseapp.com https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <style id="anti-quadro">html{display:none!important}</style>
 <script>if(window.self===window.top){var aq=document.getElementById("anti-quadro");aq.parentNode.removeChild(aq);}else{try{window.top.location=window.self.location.href;}catch(e){}}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -643,6 +643,9 @@ body:not(.autorizado)>.sidebar,body:not(.autorizado)>.main,body:not(.autorizado)
 .f2-chave{display:block;margin:6px 0;padding:8px 10px;border:1px dashed var(--border2);border-radius:8px;background:var(--s3);font:600 13px var(--mono);letter-spacing:1px;overflow-wrap:anywhere;color:var(--navy);}
 .f2-passos a.btn-sm{display:inline-block;text-decoration:none;}
 .f2-um{grid-template-columns:minmax(0,1fr);max-width:280px;}
+.bk-abrir{margin-top:12px;font-size:13px;}
+.bk-abrir summary{cursor:pointer;font-weight:700;color:var(--navy);}
+.bk-aviso{color:#b45309;}
 .sb-item.tem-alerta::after{content:'';width:8px;height:8px;margin-left:auto;border-radius:50%;background:#dc2626;flex:none;}
 .ac-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .ac-campos label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:10.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text3);}
@@ -1651,6 +1654,22 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
         <h3>Entrar em duas etapas</h3>
         <p class="mot-sub">Além da senha, o login da sua conta pede um código de 6 números que muda a cada 30 segundos no aplicativo autenticador do celular (Google Authenticator ou outro).</p>
         <div id="ac-2fa"></div>
+      </div>
+      <div class="ac-card">
+        <h3>Cópia do banco (backup)</h3>
+        <p class="mot-sub">O plano grátis do Firebase não guarda cópia. O servidor manda uma por dia para o seu e-mail, trancada com a senha do backup e sem as fotos do motorista, que pesam.</p>
+        <div class="ac-lista" id="ac-backup"></div>
+        <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" id="bk-baixar" onclick="baixarBackup()">Baixar cópia agora</button></div>
+        <details class="bk-abrir">
+          <summary>Abrir cópia que chegou por e-mail</summary>
+          <div class="ac-campos f2-um" style="margin-top:10px">
+            <label>Arquivo .rv3<input type="file" id="bk-arq" accept=".rv3,application/octet-stream"></label>
+            <label>Senha do backup<input type="password" id="bk-senha" autocomplete="off" maxlength="200"></label>
+          </div>
+          <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" id="bk-abrir-btn" onclick="abrirBackup()">Abrir e baixar o .json</button></div>
+        </details>
+        <div class="ac-msg" id="bk-msg" role="status"></div>
+        <p class="f2-p">Para voltar uma cópia: console do Firebase → Realtime Database → ⋮ → Importar JSON. Importar na raiz troca o banco inteiro; para recuperar só uma parte, importe só aquele nó.</p>
       </div>
       <div class="ac-card">
         <h3>Alertas de segurança</h3>
@@ -8603,6 +8622,7 @@ async function renderAcessos(){
   if(!ehAdmin) return;
   if(!_totpSecret) render2fa();
   renderSeg();
+  renderBackup();
   try{ localStorage.removeItem('rv3_senha_demo'); }catch(e){}   // senha que ficava lembrada até 12/12/2026
   const [ac,de,so,us,mem,emp,sn]=await Promise.all(['acesso','demos','solicitacoes','usuarios','membros','empresas','senhas'].map(p=>get(ref(db,p)).then(x=>x.val()||{}).catch(()=>({}))));
   const senhaTag=(uid)=>sn[uid]&&sn[uid].provisoria===true?'<span class="ac-tag alerta" title="No próximo login a pessoa cria a senha dela">senha provisória</span>':'';
@@ -8851,6 +8871,7 @@ function _resumoUA(ua){
 const _SEG_TXT={
   ip_bloqueado:(e)=>`IP ${esc(e.ip||'?')} bloqueado por ${esc(String(e.minutos||15))} minutos depois de ${esc(String(e.falhas||'?'))} tentativas com login ou chave inválidos.`,
   admin_aparelho_novo:(e)=>`A sua conta entrou num navegador novo: ${esc(_resumoUA(e.ua))}, IP ${esc(e.ip||'?')}. Se não foi você, troque a senha agora.`,
+  backup_baixado:(e)=>`Cópia do banco baixada pela sua conta: ${esc(_resumoUA(e.ua))}, IP ${esc(e.ip||'?')}. Se não foi você, troque a senha agora.`,
 };
 function _eventosSeg(ev){
   const lista=[];
@@ -8868,6 +8889,73 @@ async function renderSeg(){
   try{ localStorage.setItem('rv3_seg_visto',String(Date.now())); }catch(e){}
   $id('sb-acessos').classList.remove('tem-alerta');
 }
+// ── Cópia do banco (backup.py no servidor; estado em seguranca/backup) ──
+const _mb=(n)=>(+n||0)>=1048576?((+n/1048576).toFixed(1).replace('.',',')+' MB'):(Math.max(1,Math.round((+n||0)/1024))+' KB');
+const _quando=(t)=>t?new Date(+t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+async function renderBackup(){
+  const box=$id('ac-backup'); if(!box) return;
+  let b;
+  try{ b=(await get(ref(db,'seguranca/backup'))).val()||{}; }
+  catch(e){ box.innerHTML='<div class="empty-mini">O estado da cópia aparece aqui depois que as regras novas do banco forem coladas no Firebase.</div>'; return; }
+  const cfg=b.config||{}, au=b.auto||{}, ma=b.manual||{};
+  const linhas=[];
+  if(cfg.ligado) linhas.push(`<b>Cópia diária ligada<span class="ac-tag on">automática</span></b><span>Todo dia a partir das ${esc(String(cfg.hora??3))}h, para ${esc(cfg.para||'o seu e-mail')}.</span>`);
+  else linhas.push(`<b>Cópia diária desligada<span class="ac-tag alerta">só manual</span></b><span>${esc(cfg.motivo?('No servidor, '+cfg.motivo+'.'):'O servidor ainda não informou o estado (publique a versão nova do servidor).')}</span>`);
+  if(au.dia) linhas.push(au.ok ? `<b>Última cópia enviada: ${esc(_quando(au.em))}</b><span>${esc(_mb(au.bytes))}, ${esc(String(au.empresas||0))} empresa(s), ${esc(String(au.pedidos||0))} pedidos.</span>`
+    : `<b>A última tentativa falhou (${esc(_quando(au.em))})</b><span>${esc(au.erro||'sem detalhe')}</span>`);
+  if(ma.em) linhas.push(`<b>Última cópia baixada aqui: ${esc(_quando(ma.em))}</b><span>${esc(_mb(ma.bytes))}</span>`);
+  const ultimaBoa=Math.max(au.ok?(+au.em||0):0, +ma.em||0);
+  if(Date.now()-ultimaBoa>7*864e5) linhas.push(`<b class="bk-aviso">Nenhuma cópia nos últimos 7 dias.</b><span>Baixe uma agora ou ligue a cópia diária.</span>`);
+  box.innerHTML=linhas.map(l=>`<div class="ac-row"><div class="ac-row-info">${l}</div></div>`).join('');
+}
+function _bkMsg(t,tipo){ const m=$id('bk-msg'); if(m){ m.textContent=t; m.className='ac-msg'+(tipo?' '+tipo:''); } }
+function _baixarArquivo(blob,nome){
+  const u=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=u; a.download=nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
+async function baixarBackup(){
+  const u=auth.currentUser, btn=$id('bk-baixar'); if(!ehAdmin||!u||!btn) return;
+  btn.disabled=true; btn.textContent='Copiando…'; _bkMsg('Juntando os dados do banco. Pode levar até um minuto.');
+  try{
+    const tok=await u.getIdToken();
+    const r=await fetch(BACKEND_URL+'/backup',{headers:{'Authorization':'Bearer '+tok}});
+    if(!r.ok){ const j=await r.json().catch(()=>({})); throw new Error(j.detail||('HTTP '+r.status)); }
+    const blob=await r.blob();
+    const dia=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+    _baixarArquivo(blob,`rotav3-backup-${dia}.json`);
+    _bkMsg(`Cópia baixada (${_mb(blob.size)}). Guarde num lugar seguro: tem dados dos clientes.`,'ok');
+    renderBackup(); renderSeg();
+  }catch(e){ _bkMsg('Não deu para baixar a cópia: '+(e.message||e)+'.','err'); }
+  finally{ btn.disabled=false; btn.textContent='Baixar cópia agora'; }
+}
+window.baixarBackup=baixarBackup;
+// Abre o .rv3 do e-mail: AES-256-GCM com chave da senha por PBKDF2-SHA256 (310.000 voltas),
+// o mesmo formato de backend/backup.py: RV3B1 | sal 16 | nonce 12 | cifrado+etiqueta; dentro, JSON em gzip.
+async function abrirBackup(){
+  const arq=($id('bk-arq').files||[])[0], senha=$id('bk-senha').value, btn=$id('bk-abrir-btn');
+  if(!arq){ _bkMsg('Escolha o arquivo .rv3 que chegou por e-mail.','err'); return; }
+  if(!senha){ _bkMsg('Digite a senha do backup.','err'); return; }
+  btn.disabled=true; btn.textContent='Abrindo…'; _bkMsg('');
+  try{
+    const buf=new Uint8Array(await arq.arrayBuffer()), mag=new TextEncoder().encode('RV3B1');
+    if(buf.length<50||!mag.every((x,i)=>buf[i]===x)) throw new Error('formato');
+    const sal=buf.slice(5,21), iv=buf.slice(21,33), cif=buf.slice(33);
+    const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(senha),'PBKDF2',false,['deriveKey']);
+    const chave=await crypto.subtle.deriveKey({name:'PBKDF2',salt:sal,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+    let gz;
+    try{ gz=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:mag},chave,cif); }
+    catch(e){ throw new Error('senha'); }
+    const txt=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    JSON.parse(txt);
+    _baixarArquivo(new Blob([txt],{type:'application/json'}),arq.name.replace(/\.rv3$/i,'')+'.json');
+    $id('bk-senha').value='';
+    _bkMsg('Pronto: o .json foi baixado. Ele está aberto (sem senha): apague depois de usar.','ok');
+  }catch(e){
+    _bkMsg(e.message==='senha'?'Senha errada ou arquivo danificado.':e.message==='formato'?'Este arquivo não é uma cópia do ROTAV3 (.rv3).':'Não deu para abrir: '+(e.message||e)+'.','err');
+  }finally{ btn.disabled=false; btn.textContent='Abrir e baixar o .json'; }
+}
+window.abrirBackup=abrirBackup;
 // ponto vermelho em "Acessos" quando há alerta que o administrador ainda não viu
 async function _avisoSeguranca(){
   try{

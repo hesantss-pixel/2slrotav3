@@ -15,8 +15,8 @@
    - ip_bloqueado: um IP passou do limite de falhas.
    - admin_aparelho_novo: o administrador entrou de um navegador que o sistema não conhecia
      (cada navegador guarda um código aleatório; outro aparelho ou navegador limpo = código novo).
-   Com ALERTA_EMAIL_PARA e o Gmail da entrada automática configurados, também manda e-mail
-   (no máximo um por tipo de evento a cada 10 minutos).
+   Com ALERTA_EMAIL_PARA e o envio de e-mail configurado (correio.py: Resend, porque o Railway
+   Hobby bloqueia SMTP), também manda e-mail (no máximo um por tipo de evento a cada 10 minutos).
 """
 from __future__ import annotations
 
@@ -24,11 +24,9 @@ import hashlib
 import logging
 import re
 import secrets
-import smtplib
 import threading
 import time
 from datetime import datetime, timezone
-from email.message import EmailMessage
 
 logger = logging.getLogger("seguranca")
 
@@ -93,17 +91,16 @@ def _mes_antes(agora: datetime, n: int) -> str:
 class Alarme:
     """Grava eventos no banco e, se configurado, manda e-mail. Nunca derruba o pedido."""
 
-    def __init__(self, banco, email_de: str = "", senha: str = "", email_para: str = "",
-                 smtp: str = "smtp.gmail.com", porta: int = 465):
+    def __init__(self, banco, correio=None, email_para: str = ""):
+        """correio: objeto com .ligado() e .enviar(para, assunto, texto) (correio.Correio)."""
         self.banco = banco
-        self.email_de, self.senha, self.email_para = email_de, senha, email_para
-        self.smtp, self.porta = smtp, porta
+        self.correio, self.email_para = correio, (email_para or "").strip()
         self._ultimo_email: dict[str, float] = {}
         self._repetidos: dict[str, float] = {}
         self._lock = threading.Lock()
 
     def email_ligado(self) -> bool:
-        return bool(self.email_de and self.senha and self.email_para)
+        return bool(self.correio is not None and self.correio.ligado() and self.email_para)
 
     def registrar(self, tipo: str, dados: dict, agora: datetime | None = None,
                   repetir_apos: int = 600, em_segundo_plano: bool = True) -> bool:
@@ -146,18 +143,12 @@ class Alarme:
             if self._ultimo_email.get(tipo, 0) > ts - 600:
                 return
             self._ultimo_email[tipo] = ts
-        msg = EmailMessage()
-        msg["Subject"] = f"ROTAV3: alerta de segurança ({TITULOS.get(tipo, tipo)})"
-        msg["From"] = self.email_de
-        msg["To"] = self.email_para
-        msg.set_content(texto_evento(tipo, dados) + "\n\nVeja todos os eventos na página Acessos do sistema.\n"
-                        "Se foi você, não precisa fazer nada.")
-        try:
-            with smtplib.SMTP_SSL(self.smtp, self.porta, timeout=15) as s:
-                s.login(self.email_de, self.senha)
-                s.send_message(msg)
-        except Exception as e:
-            logger.warning("E-mail de alerta não enviado: %s", type(e).__name__)
+        enviou, motivo = self.correio.enviar(
+            self.email_para, f"ROTAV3: alerta de segurança ({TITULOS.get(tipo, tipo)})",
+            texto_evento(tipo, dados) + "\n\nVeja todos os eventos na página Acessos do sistema.\n"
+            "Se foi você, não precisa fazer nada.")
+        if not enviou:
+            logger.warning("E-mail de alerta não enviado: %s", motivo)
 
     def aparelho_admin(self, aparelho: str, ip: str, ua: str, agora: datetime | None = None) -> bool:
         """Confere se o navegador do administrador já é conhecido; se não, guarda e avisa.
@@ -178,6 +169,7 @@ class Alarme:
 TITULOS = {
     "ip_bloqueado": "IP bloqueado",
     "admin_aparelho_novo": "entrada do administrador num aparelho novo",
+    "backup_baixado": "cópia do banco baixada",
 }
 
 
@@ -186,6 +178,9 @@ def texto_evento(tipo: str, d: dict) -> str:
         return (f"O IP {d.get('ip', '?')} foi bloqueado por {int(d.get('minutos', 15))} minutos depois de "
                 f"{d.get('falhas', '?')} tentativas com login ou chave inválidos em 10 minutos "
                 f"(última: {d.get('caminho', '?')}).")
+    if tipo == "backup_baixado":
+        return (f"Alguém com a conta do administrador baixou a cópia do banco inteiro.\n"
+                f"IP: {d.get('ip', '?')}\nNavegador: {d.get('ua', '?')}")
     if tipo == "admin_aparelho_novo":
         return (f"A conta do administrador entrou num navegador que o sistema não conhecia.\n"
                 f"IP: {d.get('ip', '?')}\nNavegador: {d.get('ua', '?')}")
