@@ -41,6 +41,7 @@ import registros
 import seguranca
 import correio
 import backup
+import restauro
 import entrada
 import entrada_email
 import geocode_google
@@ -85,7 +86,7 @@ _proteger_logs()
 
 # Segredos que podem aparecer dentro de mensagens de erro: a chave do banco vai na URL
 # (?auth=...), e o requests repete a URL inteira quando a conexão falha.
-_SEGREDOS = ("FIREBASE_SECRET", "GROQ_API_KEY", "ENTRADA_EMAIL_SENHA", "TOTVS_PASSWORD", "RESEND_API_KEY", "BACKUP_SENHA")
+_SEGREDOS = ("FIREBASE_SECRET", "ENSAIO_FIREBASE_SECRET", "GROQ_API_KEY", "ENTRADA_EMAIL_SENHA", "TOTVS_PASSWORD", "RESEND_API_KEY", "BACKUP_SENHA")
 
 
 def sem_segredo(texto: str) -> str:
@@ -148,6 +149,7 @@ app.add_middleware(
 # Tamanho máximo do pedido: arquivos têm limite próprio (60 MB); o resto é JSON e não passa de 8 MB.
 MAX_CORPO_ARQUIVOS = 64 * 1024 * 1024
 MAX_CORPO_JSON = 8 * 1024 * 1024
+ROTAS_COM_ARQUIVO = ("/upload-nf", "/entrada/xml", "/backup/conferir", "/backup/voltar")
 
 
 # Bloqueio de quem erra muito (seguranca.py): 30 respostas 401 de um IP em 10 minutos
@@ -179,7 +181,7 @@ async def _limites_e_cabecalhos(request: Request, call_next):
         tam = int(request.headers.get("content-length") or 0)
     except ValueError:
         tam = 0
-    teto = MAX_CORPO_ARQUIVOS if caminho in ("/upload-nf", "/entrada/xml") else MAX_CORPO_JSON
+    teto = MAX_CORPO_ARQUIVOS if caminho in ROTAS_COM_ARQUIVO else MAX_CORPO_JSON
     if tam > teto:
         return _cabecalhos(JSONResponse({"detail": "Envio grande demais."}, status_code=413), caminho)
     ip = ""
@@ -303,6 +305,20 @@ def exigir_empresa(authorization: Optional[str] = Header(None)) -> str:
     return eid
 
 
+BACKUP_SENHA = os.getenv("BACKUP_SENHA", "")
+
+
+def _banco_da_copia(banco=None):
+    """A cópia lê e a restauração grava uma empresa inteira de uma vez: espera mais que o normal."""
+    b = banco or BANCO
+    return b.com_tempo(60, 180) if hasattr(b, "com_tempo") else b
+
+
+def _banco_de_ensaio():
+    """Projeto Firebase de teste (vazio) para o ensaio de restauração. Nunca o de produção (restauro.py confere)."""
+    return entrada.Banco(os.getenv("ENSAIO_FIREBASE_URL", "").strip(), os.getenv("ENSAIO_FIREBASE_SECRET", "").strip())
+
+
 @app.on_event("startup")
 def _ligar_backup():
     """Cópia diária do banco por e-mail, trancada com BACKUP_SENHA (backup.py)."""
@@ -310,8 +326,8 @@ def _ligar_backup():
         hora = min(23, max(0, int(os.getenv("BACKUP_HORA", "3") or 3)))
     except ValueError:
         hora = 3
-    backup.iniciar(BANCO, CORREIO, os.getenv("BACKUP_EMAIL_PARA", "").strip() or ALERTA_PARA,
-                   os.getenv("BACKUP_SENHA", ""), hora)
+    backup.iniciar(_banco_da_copia(), CORREIO, os.getenv("BACKUP_EMAIL_PARA", "").strip() or ALERTA_PARA,
+                   BACKUP_SENHA, hora, alarme=ALARME)
 
 
 @app.on_event("startup")
@@ -505,6 +521,11 @@ def componentes() -> dict:
     return _componentes
 
 
+def _ip(request: Request) -> str:
+    cliente = getattr(request, "client", None)
+    return registros.ip_da_requisicao(dict(request.headers), cliente.host if cliente else "")[0]
+
+
 @app.get("/backup")
 def baixar_backup(request: Request, uid: str = Depends(exigir_admin)):
     """Cópia do banco agora (sem as fotos do motorista), em .json para importar no console do
@@ -514,12 +535,11 @@ def baixar_backup(request: Request, uid: str = Depends(exigir_admin)):
     if not BANCO.ligado():
         raise HTTPException(status_code=503, detail="Cópia indisponível: o servidor está sem o acesso ao banco.")
     try:
-        dados = backup.copiar(BANCO)
+        dados = backup.copiar(_banco_da_copia())
     except entrada.ErroBanco:
         raise HTTPException(status_code=503, detail="Banco indisponível. Tente de novo em instantes.")
     corpo = backup.para_json(dados)
-    cliente = getattr(request, "client", None)
-    ip, _ = registros.ip_da_requisicao(dict(request.headers), cliente.host if cliente else "")
+    ip = _ip(request)
     try:
         BANCO.atualizar("seguranca/backup", {"manual": {"em": {".sv": "timestamp"}, "bytes": len(corpo), "ip": ip}})
     except entrada.ErroBanco:
@@ -529,6 +549,101 @@ def baixar_backup(request: Request, uid: str = Depends(exigir_admin)):
     dia = backup._dia(datetime.now(timezone.utc))
     return Response(content=corpo, media_type="application/json",
                     headers={"Content-Disposition": f'attachment; filename="rotav3-backup-{dia}.json"'})
+
+
+# ── Voltar uma cópia (restauro.py) ────────────────────────────────────────────
+
+MAX_COPIA_BYTES = 60 * 1024 * 1024
+
+
+def _abrir_copia(arquivo, senha: Optional[str]) -> tuple[str, dict]:
+    """O .rv3 enviado, aberto com a senha do servidor ou com a digitada (cópia de antes de trocar a senha)."""
+    if not BANCO.ligado():
+        raise HTTPException(status_code=503, detail="O servidor está sem o acesso ao banco (FIREBASE_SECRET).")
+    corpo = arquivo.file.read(MAX_COPIA_BYTES + 1)
+    if len(corpo) > MAX_COPIA_BYTES:
+        raise HTTPException(status_code=413, detail="Arquivo grande demais.")
+    try:
+        return restauro.abrir(corpo, [BACKUP_SENHA, senha or ""])
+    except restauro.ErroRestauro as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+@app.post("/backup/conferir")
+def conferir_copia(arquivo: UploadFile = File(...), senha: Optional[str] = Form(None, max_length=200),
+                   uid: str = Depends(exigir_admin)):
+    """O que tem dentro de um .rv3, ao lado do que está no banco agora. Não grava nada."""
+    _limite_conta((uid, "completo"), "backup_conferir", 30)
+    tipo, dados = _abrir_copia(arquivo, senha)
+    if tipo == "fotos":
+        links = backup.filhos(dados.get("entregador"))
+        return {"tipo": tipo, "dia": str(dados.get("dia") or "")[:10], "links": len(links),
+                "fotos": sum(len(backup.filhos(v.get(t))) for v in links.values() if isinstance(v, dict) for t in backup.PULAR)}
+    try:
+        return {"tipo": tipo, "empresas": restauro.resumo_empresas(_banco_da_copia(), dados)}
+    except entrada.ErroBanco:
+        raise HTTPException(status_code=503, detail="Banco indisponível. Tente de novo em instantes.")
+
+
+@app.get("/backup/empresa")
+def baixar_empresa(eid: str, uid: str = Depends(exigir_admin)):
+    """Uma empresa como está agora, trancada (.rv3). A tela baixa isto antes de voltar uma cópia:
+    é o caminho de volta se a cópia escolhida for a errada."""
+    from datetime import datetime, timezone
+    from fastapi.responses import Response
+    _limite_conta((uid, "completo"), "backup_empresa", 30)
+    if not BANCO.ligado() or not BACKUP_SENHA:
+        raise HTTPException(status_code=503, detail="Falta FIREBASE_SECRET ou BACKUP_SENHA no servidor.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", eid or ""):
+        raise HTTPException(status_code=422, detail="Empresa inválida.")
+    try:
+        dados = restauro.copia_da_empresa(_banco_da_copia(), eid)
+    except restauro.ErroRestauro as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except entrada.ErroBanco:
+        raise HTTPException(status_code=503, detail="Banco indisponível. Tente de novo em instantes.")
+    agora = datetime.now(timezone.utc).astimezone(backup.BRT).strftime("%Y-%m-%d-%Hh%M")
+    return Response(content=backup.trancar(backup.para_json(dados), BACKUP_SENHA), media_type="application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="rotav3-antes-{eid}-{agora}.rv3"'})
+
+
+@app.post("/backup/voltar")
+def voltar_copia(request: Request, arquivo: UploadFile = File(...), empresa: Optional[str] = Form(None, max_length=80),
+                 confirmo: str = Form("", max_length=80), senha: Optional[str] = Form(None, max_length=200),
+                 uid: str = Depends(exigir_admin)):
+    """Volta uma empresa (cópia dos dados) ou as fotos que faltam (cópia das fotos). `confirmo` repete o
+    id da empresa: sem ele nada é trocado."""
+    _limite_conta((uid, "completo"), "backup_voltar", 10)
+    tipo, dados = _abrir_copia(arquivo, senha)
+    banco = _banco_da_copia()
+    try:
+        if tipo == "fotos":
+            return {"tipo": tipo, **restauro.voltar_fotos(banco, dados)}
+        if not empresa or confirmo != empresa:
+            raise HTTPException(status_code=422, detail="Confirme qual empresa deve voltar.")
+        r = restauro.voltar_empresa(banco, dados, empresa)
+    except restauro.ErroRestauro as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except entrada.ErroBanco:
+        raise HTTPException(status_code=503, detail="O banco não respondeu. Confira a empresa antes de tentar de novo.")
+    ALARME.registrar("copia_voltada", {"empresa": r["nome"], "eid": empresa, "pedidos": r["pedidos"], "ip": _ip(request)},
+                     repetir_apos=1)
+    return {"tipo": tipo, **r}
+
+
+@app.post("/backup/ensaio")
+def ensaiar_restauracao(uid: str = Depends(exigir_admin)):
+    """Ensaio completo no projeto Firebase de teste. Roda em segundo plano; o resultado fica em
+    seguranca/backup/ensaio e a página Acessos mostra."""
+    _limite_conta((uid, "completo"), "backup_ensaio", 5)
+    if not BANCO.ligado():
+        raise HTTPException(status_code=503, detail="O servidor está sem o acesso ao banco (FIREBASE_SECRET).")
+    destino = _banco_de_ensaio()
+    if not destino.ligado():
+        raise HTTPException(status_code=503, detail="Falta o projeto de teste no servidor (ENSAIO_FIREBASE_URL e ENSAIO_FIREBASE_SECRET).")
+    if not restauro.ensaiar_em_segundo_plano(_banco_da_copia(), _banco_da_copia(destino), BACKUP_SENHA):
+        raise HTTPException(status_code=409, detail="Já tem um ensaio rodando.")
+    return {"iniciado": True}
 
 
 @app.get("/status")
@@ -543,6 +658,8 @@ def status():
         "python": ".".join(platform.python_version_tuple()[:2]),
         "login": "obrigatório" if auth_firebase.AUTH_REQUIRED else "desligado (teste local)",
         "entrada_automatica": {"api": BANCO.ligado(), "email": bool(entrada_email.estado["ligado"])},
+        # cópia diária do banco: "em dia", "falhou", "atrasada", "desligada" ou "aguardando a primeira"
+        "copia_do_banco": backup.situacao(),
         # só diz se a chave existe (GOOGLE_GEOCODING_KEY), nunca a chave
         "geocodificacao_google": geocode_google.estado(),
         "componentes": componentes(),

@@ -29,3 +29,7 @@ httpcore>=1.0.9
 
 # 1.2.2+ corrige a CVE-2026-28684 (set_key seguindo link simbólico; o sistema só usa load_dotenv)
 python-dotenv==1.2.4
+
+# cópia do banco (backup.py): tranca o arquivo com AES-256-GCM. Antes vinha de carona no
+# pdfplumber (pdfminer.six); se ele deixasse de usar, a cópia diária parava sem aviso.
+cryptography==51.0.1

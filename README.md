@@ -964,6 +964,25 @@ Onde aparece:
 
 Teste: `tests/tela/t_cabe_veiculo.js`.
 
+## Cópia do banco que restaura (25/12/2026)
+
+- **As fotos do motorista entram na cópia**, num arquivo à parte com só as que ainda não foram copiadas
+  (`backup.fazer_fotos`). Cada foto sai do banco uma vez, o que preserva a cota de 10 GB por mês do plano
+  grátis. Escolha: ficar no Realtime Database com cópia, porque o Storage exige o plano pago e apagar
+  cedo contraria o contrato (cláusula I.9). Com cliente pagante, o caminho é o Storage.
+- **Falha avisa.** Cópia que falha, atrasa mais de 30 h ou está desligada vira alerta em Acessos e e-mail.
+  O `/status` mostra `copia_do_banco`: "em dia", "falhou", "atrasada", "desligada" ou "aguardando a
+  primeira". O 409 do Resend (o e-mail do dia já saiu) deixou de contar como falha.
+- **Voltar uma empresa só** e **voltar as fotos** pela página Acessos (`backend/restauro.py`).
+- **Ensaio de restauração** num projeto Firebase de teste, pelo botão em Acessos, e no computador com
+  `ferramentas/backup/ensaio_local.py`.
+- **Dependências:** `cryptography` declarada; um teste falha se um import do servidor não estiver no
+  `requirements.txt`.
+
+Passo a passo, limites e registro dos ensaios: `docs/restauracao.md`. Variáveis novas no Railway:
+`ENSAIO_FIREBASE_URL` e `ENSAIO_FIREBASE_SECRET` (só para o ensaio). Testes: `backend/tests/test_restauro.py`
+(com o banco local por HTTP de `backend/tests/rtdb_local.py`) e `tests/tela/t_restauro.js`.
+
 ## Segurança: 20 travas antes de lançar, cópia do banco e e-mail pelo Resend (14/12/2026)
 
 Segunda lista ("20 travas de segurança pra pedir pro Claude antes de lançar seu app"). Já estavam
@@ -975,9 +994,8 @@ cabeçalho), senhas com hash no Firebase (o sistema nunca guarda senha), limite 
 SQL, texto do usuário escapado, cabeçalhos, HTTPS e dependências. O que mudou:
 
 - **Cópia do banco (backup), `backend/backup.py`.** O plano grátis do Firebase não tem backup.
-  - **Cópia diária automática** por e-mail, a partir das 3 h de Brasília (`BACKUP_HORA`), **sem as
-    fotos do motorista** (são a parte pesada e baixá-las todo dia gastaria a cota de 10 GB/mês do
-    plano grátis). O arquivo `.rv3` vai **trancado** com `BACKUP_SENHA` (AES-256-GCM, chave pela senha
+  - **Cópia diária automática** por e-mail, a partir das 3 h de Brasília (`BACKUP_HORA`), sem as
+    fotos do motorista (desde 25/12 elas vão num arquivo à parte, veja a seção acima). O arquivo `.rv3` vai **trancado** com `BACKUP_SENHA` (AES-256-GCM, chave pela senha
     com PBKDF2-SHA256): quem só tiver o e-mail não lê os dados dos clientes. Sem `BACKUP_SENHA` o
     servidor não manda a cópia. Precisa também de `RESEND_API_KEY` e de `BACKUP_EMAIL_PARA` (ou
     `ALERTA_EMAIL_PARA`).
@@ -985,7 +1003,7 @@ SQL, texto do usuário escapado, cabeçalhos, HTTPS e dependências. O que mudou
     enviada e a última baixada; avisa se passar 7 dias sem cópia. **Baixar cópia agora** devolve o
     `.json` pronto para importar (e vira alerta de segurança). **Abrir cópia que chegou por e-mail**
     destranca o `.rv3` no próprio navegador com a senha e baixa o `.json`.
-  - Para voltar: console do Firebase → Realtime Database → ⋮ → Importar JSON (na raiz troca tudo).
+  - Para voltar: `docs/restauracao.md`.
 - **E-mail pelo Resend (`backend/correio.py`).** O Railway no plano Hobby bloqueia SMTP (portas 25,
   465 e 587; só o plano Pro libera), então os alertas de 12/12 não chegariam por e-mail. O servidor
   agora envia pelo Resend, por HTTPS: `RESEND_API_KEY` no Railway. Sem domínio verificado, o Resend
@@ -1862,7 +1880,8 @@ troque `BACKEND_URL` no `index.html`.
 
 ## Testes
 
-- Servidor: `cd backend && python3 -m unittest discover -s tests`.
+- Servidor: `cd backend && python -m pytest tests`, com Python 3.12, `requirements.txt` e `pytest`
+  instalados (`uv venv --python 3.12`). O `unittest discover` deixa de fora `test_geocode_google.py`.
   - Entrada automática (`tests/test_entrada.py`, `tests/test_entrada_api.py`): leitura da
     NF-e igual à da tela (grupo entrega/retirada, peso e volumes, CEP incompleto, sem
     chave, ISO-8859-1, cancelamento, carta de correção, CT-e e XML quebrado), pedido em

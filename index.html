@@ -1657,7 +1657,7 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
       </div>
       <div class="ac-card">
         <h3>Cópia do banco (backup)</h3>
-        <p class="mot-sub">O plano grátis do Firebase não guarda cópia. O servidor manda uma por dia para o seu e-mail, trancada com a senha do backup e sem as fotos do motorista, que pesam.</p>
+        <p class="mot-sub">O plano grátis do Firebase não guarda cópia. O servidor manda uma por dia para o seu e-mail, trancada com a senha do backup. As fotos do motorista vão num arquivo à parte, só as novas.</p>
         <div class="ac-lista" id="ac-backup"></div>
         <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" id="bk-baixar" onclick="baixarBackup()">Baixar cópia agora</button></div>
         <details class="bk-abrir">
@@ -1668,12 +1668,25 @@ button.lk{background:none;border:0;padding:0;font:inherit;color:var(--navy);font
           </div>
           <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" id="bk-abrir-btn" onclick="abrirBackup()">Abrir e baixar o .json</button></div>
         </details>
+        <details class="bk-abrir" id="bk-volta">
+          <summary>Voltar os dados de uma empresa ou as fotos</summary>
+          <div class="ac-campos f2-um" style="margin-top:10px">
+            <label>Arquivo .rv3 do e-mail<input type="file" id="bk-varq" accept=".rv3,application/octet-stream"></label>
+            <label>Senha, se você trocou desde então<input type="password" id="bk-vsenha" autocomplete="off" maxlength="200"></label>
+          </div>
+          <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" id="bk-conferir" onclick="conferirCopia()">Conferir a cópia</button></div>
+          <div class="ac-lista" id="bk-volta-res" style="margin-top:10px"></div>
+        </details>
         <div class="ac-msg" id="bk-msg" role="status"></div>
-        <p class="f2-p">Para voltar uma cópia: console do Firebase → Realtime Database → ⋮ → Importar JSON. Importar na raiz troca o banco inteiro; para recuperar só uma parte, importe só aquele nó.</p>
+        <p class="f2-p">Para voltar o banco inteiro: abra a cópia aqui, baixe o .json e, no console do Firebase, use Realtime Database → ⋮ → Importar JSON na raiz. Depois volte as fotos por aqui.</p>
+        <h3 style="margin-top:18px">Ensaio de restauração</h3>
+        <p class="mot-sub">Copia o banco, restaura num projeto Firebase de teste, compara campo a campo e apaga o teste no fim. O banco de verdade só é lido.</p>
+        <div class="ac-lista" id="ac-ensaio"></div>
+        <div class="mot-acts" style="margin-top:10px"><button class="btn-sm" id="bk-ensaio" onclick="ensaiarCopia()">Fazer ensaio agora</button></div>
       </div>
       <div class="ac-card">
         <h3>Alertas de segurança</h3>
-        <p class="mot-sub">IPs bloqueados por errar o login muitas vezes e entradas da sua conta em navegadores novos, nos últimos 3 meses.</p>
+        <p class="mot-sub">IPs bloqueados por errar o login muitas vezes, entradas da sua conta em navegadores novos e falhas da cópia do banco, nos últimos 3 meses.</p>
         <div class="ac-lista" id="ac-seg"></div>
       </div>
       <div class="ac-card">
@@ -8872,7 +8885,12 @@ const _SEG_TXT={
   ip_bloqueado:(e)=>`IP ${esc(e.ip||'?')} bloqueado por ${esc(String(e.minutos||15))} minutos depois de ${esc(String(e.falhas||'?'))} tentativas com login ou chave inválidos.`,
   admin_aparelho_novo:(e)=>`A sua conta entrou num navegador novo: ${esc(_resumoUA(e.ua))}, IP ${esc(e.ip||'?')}. Se não foi você, troque a senha agora.`,
   backup_baixado:(e)=>`Cópia do banco baixada pela sua conta: ${esc(_resumoUA(e.ua))}, IP ${esc(e.ip||'?')}. Se não foi você, troque a senha agora.`,
+  copia_falhou:(e)=>`A cópia do banco de ${esc(_diaBr(e.dia))} não saiu (${esc(e.o_que||'dados')}): ${esc(e.motivo||'sem detalhe')}. O servidor tenta de novo a cada hora.`,
+  copia_atrasada:(e)=>`Nenhuma cópia do banco há mais de ${esc(String(e.horas||30))} horas. Baixe uma cópia agora e confira o servidor.`,
+  copia_desligada:(e)=>`A cópia diária do banco está desligada: ${esc(e.motivo||'?')}.`,
+  copia_voltada:(e)=>`Os dados da empresa ${esc(e.empresa||'?')} voltaram de uma cópia (${esc(String(e.pedidos??'?'))} pedidos), pelo IP ${esc(e.ip||'?')}.`,
 };
+const _diaBr=(d)=>/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))?String(d).split('-').reverse().join('/'):'?';
 function _eventosSeg(ev){
   const lista=[];
   for(const mes of Object.values(ev||{})) if(mes&&typeof mes==='object') for(const e of Object.values(mes)) if(e&&typeof e==='object'&&e.tipo) lista.push(e);
@@ -8885,7 +8903,7 @@ async function renderSeg(){
   catch(e){ box.innerHTML='<div class="empty-mini">Os alertas aparecem aqui depois que as regras novas do banco forem coladas no Firebase.</div>'; return; }
   const lista=_eventosSeg(ev);
   box.innerHTML = lista.length ? lista.slice(0,30).map(e=>`<div class="ac-row"><div class="ac-row-info"><b>${(_SEG_TXT[e.tipo]||(()=>esc(String(e.tipo))))(e)}</b><span>${e.em?esc(new Date(+e.em).toLocaleString('pt-BR')):''}</span></div></div>`).join('')
-    : '<div class="empty-mini">Nenhum alerta. Quando alguém errar o login muitas vezes ou a sua conta entrar num navegador novo, aparece aqui.</div>';
+    : '<div class="empty-mini">Nenhum alerta. Quando alguém errar o login muitas vezes, a sua conta entrar num navegador novo ou a cópia do banco falhar, aparece aqui.</div>';
   try{ localStorage.setItem('rv3_seg_visto',String(Date.now())); }catch(e){}
   $id('sb-acessos').classList.remove('tem-alerta');
 }
@@ -8897,17 +8915,96 @@ async function renderBackup(){
   let b;
   try{ b=(await get(ref(db,'seguranca/backup'))).val()||{}; }
   catch(e){ box.innerHTML='<div class="empty-mini">O estado da cópia aparece aqui depois que as regras novas do banco forem coladas no Firebase.</div>'; return; }
-  const cfg=b.config||{}, au=b.auto||{}, ma=b.manual||{};
+  const cfg=b.config||{}, au=b.auto||{}, ma=b.manual||{}, fo=b.fotos||{};
   const linhas=[];
   if(cfg.ligado) linhas.push(`<b>Cópia diária ligada<span class="ac-tag on">automática</span></b><span>Todo dia a partir das ${esc(String(cfg.hora??3))}h, para ${esc(cfg.para||'o seu e-mail')}.</span>`);
   else linhas.push(`<b>Cópia diária desligada<span class="ac-tag alerta">só manual</span></b><span>${esc(cfg.motivo?('No servidor, '+cfg.motivo+'.'):'O servidor ainda não informou o estado (publique a versão nova do servidor).')}</span>`);
   if(au.dia) linhas.push(au.ok ? `<b>Última cópia enviada: ${esc(_quando(au.em))}</b><span>${esc(_mb(au.bytes))}, ${esc(String(au.empresas||0))} empresa(s), ${esc(String(au.pedidos||0))} pedidos.</span>`
     : `<b>A última tentativa falhou (${esc(_quando(au.em))})</b><span>${esc(au.erro||'sem detalhe')}</span>`);
+  if(fo.dia) linhas.push(fo.ok ? `<b>Fotos do motorista em dia</b><span>${+fo.fotos?`${esc(_plural(+fo.fotos,'foto nova','fotos novas'))} na última cópia, ${esc(_mb(fo.bytes))}.`:'Nenhuma foto nova na última cópia.'}</span>`
+    : `<b class="bk-aviso">As fotos não foram copiadas (${esc(_quando(fo.em))})</b><span>${esc(fo.erro||'sem detalhe')}</span>`);
   if(ma.em) linhas.push(`<b>Última cópia baixada aqui: ${esc(_quando(ma.em))}</b><span>${esc(_mb(ma.bytes))}</span>`);
   const ultimaBoa=Math.max(au.ok?(+au.em||0):0, +ma.em||0);
   if(Date.now()-ultimaBoa>7*864e5) linhas.push(`<b class="bk-aviso">Nenhuma cópia nos últimos 7 dias.</b><span>Baixe uma agora ou ligue a cópia diária.</span>`);
   box.innerHTML=linhas.map(l=>`<div class="ac-row"><div class="ac-row-info">${l}</div></div>`).join('');
+  _renderEnsaio(b.ensaio);
 }
+const _seg1=(n)=>(+n||0).toFixed(1).replace('.',',')+' s';
+let _ensaioTimer=null;
+function _renderEnsaio(e){
+  const box=$id('ac-ensaio'), btn=$id('bk-ensaio'); if(!box||!btn) return;
+  clearTimeout(_ensaioTimer);
+  const rodando=!!(e&&e.rodando&&Date.now()-(+e.em||0)<30*60e3);
+  btn.disabled=rodando; btn.textContent=rodando?'Ensaiando…':'Fazer ensaio agora';
+  let l;
+  if(!e) l='<b>Nenhum ensaio feito ainda</b><span>Uma cópia só vale depois de restaurada uma vez.</span>';
+  else if(rodando) l='<b>Ensaio em andamento</b><span>Pode fechar esta página: o resultado fica guardado.</span>';
+  else if(e.rodando) l='<b class="bk-aviso">O último ensaio não terminou</b><span>O servidor reiniciou no meio. Faça de novo.</span>';
+  else if(e.ok) l=`<b>Restaurou igual ao original em ${esc(_seg1((e.segundos||{}).total))}</b><span>${esc(_quando(e.em))}: ${esc(_plural(+e.empresas||0,'empresa','empresas'))}, ${esc(_plural(+e.pedidos||0,'pedido','pedidos'))}, ${esc(_plural(+e.links_motorista||0,'link de motorista','links de motorista'))} e ${esc(_plural(+e.fotos||0,'foto','fotos'))}. Voltar uma empresa só também deu certo.</span>`;
+  else l=`<b class="bk-aviso">O ensaio reprovou (${esc(_quando(e.em))})</b><span>${esc(e.erro||'sem detalhe')}</span>`;
+  box.innerHTML=`<div class="ac-row"><div class="ac-row-info">${l}</div></div>`;
+  if(rodando) _ensaioTimer=setTimeout(()=>{ if($id('page-acessos').style.display!=='none') renderBackup(); },3000);
+}
+// Chamada ao servidor com o login do administrador. Erro vira a frase que o servidor mandou.
+async function _bkServidor(caminho,opcoes={}){
+  const tok=await auth.currentUser.getIdToken();
+  const r=await fetch(BACKEND_URL+caminho,{...opcoes,headers:{'Authorization':'Bearer '+tok}});
+  if(!r.ok){ const j=await r.json().catch(()=>({})); const e=new Error(typeof j.detail==='string'?j.detail:('HTTP '+r.status)); e.status=r.status; throw e; }
+  return r;
+}
+async function ensaiarCopia(){
+  if(!ehAdmin||!auth.currentUser) return;
+  $id('bk-ensaio').disabled=true; _bkMsg('');
+  try{ await _bkServidor('/backup/ensaio',{method:'POST'}); setTimeout(renderBackup,1200); }
+  catch(e){ $id('bk-ensaio').disabled=false; _bkMsg('O ensaio não começou: '+(e.message||e),'err'); }
+}
+window.ensaiarCopia=ensaiarCopia;
+function _formCopia(extra){
+  const f=new FormData(), arq=($id('bk-varq').files||[])[0]; if(!arq) return null;
+  f.append('arquivo',arq,arq.name); if($id('bk-vsenha').value) f.append('senha',$id('bk-vsenha').value);
+  for(const [k,v] of Object.entries(extra||{})) f.append(k,v);
+  return f;
+}
+let _copiaEmp=[];
+async function conferirCopia(){
+  const btn=$id('bk-conferir'), res=$id('bk-volta-res'), corpo=_formCopia(); if(!ehAdmin||!auth.currentUser) return;
+  res.innerHTML='';
+  if(!corpo){ _bkMsg('Escolha o arquivo .rv3 que chegou por e-mail.','err'); return; }
+  btn.disabled=true; btn.textContent='Conferindo…'; _bkMsg('');
+  const qt=(c)=>`${_plural(+c.pedidos||0,'pedido','pedidos')} e ${_plural(+c.rotas||0,'rota','rotas')}`;
+  try{
+    const d=await (await _bkServidor('/backup/conferir',{method:'POST',body:corpo})).json();
+    if(d.tipo==='fotos'){
+      res.innerHTML=`<div class="ac-row"><div class="ac-row-info"><b>${esc(_plural(+d.fotos||0,'foto','fotos'))} do motorista, copiadas em ${esc(_diaBr(d.dia))}</b><span>Voltam só as que faltam. As que existem no sistema não são trocadas.</span></div><button class="btn-sm" onclick="voltarCopia(-1)">Voltar as fotos</button></div>`;
+    }else{
+      _copiaEmp=d.empresas||[];
+      res.innerHTML=_copiaEmp.map((e,i)=>`<div class="ac-row"><div class="ac-row-info"><b>${esc(e.nome)}</b><span>Na cópia: ${esc(qt(e.copia))}. Hoje: ${esc(qt(e.hoje))}.</span></div><button class="btn-sm" onclick="voltarCopia(${i})">Voltar esta empresa</button></div>`).join('')||'<div class="empty-mini">Esta cópia não tem empresas.</div>';
+    }
+  }catch(e){ _bkMsg(e.message||String(e),'err'); }
+  finally{ btn.disabled=false; btn.textContent='Conferir a cópia'; }
+}
+window.conferirCopia=conferirCopia;
+// Antes de trocar qualquer coisa, baixa a empresa como está agora: é o caminho de volta.
+async function voltarCopia(i){
+  const e=_copiaEmp[i], res=$id('bk-volta-res'); if(!ehAdmin||!auth.currentUser||(i>=0&&!e)) return;
+  if(i>=0&&!confirm(`Trocar os dados de ${e.nome} pelos da cópia?\n\nO que foi feito nela depois da cópia sai do sistema. As outras empresas não mudam.\n\nAntes, o sistema baixa um arquivo com a empresa como está agora. Guarde: com ele dá para voltar atrás.`)) return;
+  const corpo=_formCopia(i>=0?{empresa:e.eid,confirmo:e.eid}:{}); if(!corpo){ _bkMsg('Escolha o arquivo .rv3 de novo.','err'); return; }
+  res.querySelectorAll('button').forEach(b=>b.disabled=true); _bkMsg('Voltando… não feche esta página.');
+  try{
+    if(i>=0){
+      try{
+        const r=await _bkServidor('/backup/empresa?eid='+encodeURIComponent(e.eid));
+        _baixarArquivo(await r.blob(),`rotav3-antes-${e.eid}-${new Date().toLocaleString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,16).replace(/[ :]/g,'-')}.rv3`);
+      }catch(err){ if(err.status!==404) throw new Error('não consegui guardar a empresa como está agora ('+err.message+'), então nada foi trocado'); }
+    }
+    const d=await (await _bkServidor('/backup/voltar',{method:'POST',body:corpo})).json();
+    if(d.tipo==='fotos') _bkMsg(`Pronto: ${_plural(d.voltaram,'foto voltou','fotos voltaram')}, ${d.ja_existiam} já existiam${d.sem_link?` e ${d.sem_link} são de links que não existem mais`:''}.`,'ok');
+    else if(!d.conferido) _bkMsg('Os dados voltaram, mas a conferência achou diferenças. Alguém pode estar usando o sistema agora. Confira a empresa.','err');
+    else _bkMsg(`Pronto: ${d.nome} voltou com ${_plural(d.pedidos,'pedido','pedidos')} e ${_plural(d.rotas,'rota','rotas')}, conferidos.${d.sem_acesso?` ${_plural(d.sem_acesso,'pessoa tinha','pessoas tinham')} acesso na cópia e hoje não ${d.sem_acesso>1?'têm':'tem'}: libere em Acessos, se for o caso.`:''}`,'ok');
+    res.innerHTML=''; $id('bk-varq').value=''; $id('bk-vsenha').value=''; renderSeg();
+  }catch(err){ _bkMsg('Não voltou: '+(err.message||err)+'.','err'); res.querySelectorAll('button').forEach(b=>b.disabled=false); }
+}
+window.voltarCopia=voltarCopia;
 function _bkMsg(t,tipo){ const m=$id('bk-msg'); if(m){ m.textContent=t; m.className='ac-msg'+(tipo?' '+tipo:''); } }
 function _baixarArquivo(blob,nome){
   const u=URL.createObjectURL(blob), a=document.createElement('a');

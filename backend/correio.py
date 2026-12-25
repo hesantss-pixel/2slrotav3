@@ -65,9 +65,15 @@ class Correio:
             if 200 <= r.status_code < 300:
                 return True, "ok"
             try:
-                msg = str((r.json() or {}).get("message", ""))[:200]
+                corpo_erro = r.json() or {}
             except ValueError:
-                msg = ""
+                corpo_erro = {}
+            msg = str(corpo_erro.get("message", ""))[:200]
+            # A mesma chave_unica com outro conteúdo: o e-mail deste dia JÁ saiu (o arquivo trancado
+            # muda a cada vez, porque o sal é novo). Sem isto, um reinício logo depois do envio virava
+            # um falso "a cópia falhou".
+            if r.status_code == 409 and chave_unica and corpo_erro.get("name") == "invalid_idempotent_request":
+                return True, "já enviado"
             return False, f"Resend recusou (HTTP {r.status_code}){': ' + msg if msg else ''}"
         if self.smtp_usuario and self.smtp_senha:
             m = EmailMessage()

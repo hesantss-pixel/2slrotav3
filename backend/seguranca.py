@@ -13,6 +13,8 @@
    Gravados em seguranca/eventos/<AAAA-MM>/<chave> (as regras deixam só o administrador ler e
    ninguém gravar pela tela; o servidor grava com o segredo). Guarda 3 meses.
    - ip_bloqueado: um IP passou do limite de falhas.
+   - copia_falhou, copia_atrasada, copia_desligada: a cópia diária do banco não saiu (backup.py).
+   - copia_voltada: o administrador voltou os dados de uma empresa a partir de uma cópia (restauro.py).
    - admin_aparelho_novo: o administrador entrou de um navegador que o sistema não conhecia
      (cada navegador guarda um código aleatório; outro aparelho ou navegador limpo = código novo).
    Com ALERTA_EMAIL_PARA e o envio de e-mail configurado (correio.py: Resend, porque o Railway
@@ -144,9 +146,10 @@ class Alarme:
                 return
             self._ultimo_email[tipo] = ts
         enviou, motivo = self.correio.enviar(
-            self.email_para, f"ROTAV3: alerta de segurança ({TITULOS.get(tipo, tipo)})",
-            texto_evento(tipo, dados) + "\n\nVeja todos os eventos na página Acessos do sistema.\n"
-            "Se foi você, não precisa fazer nada.")
+            self.email_para, f"ROTAV3: alerta ({TITULOS.get(tipo, tipo)})" if tipo.startswith("copia_")
+            else f"ROTAV3: alerta de segurança ({TITULOS.get(tipo, tipo)})",
+            texto_evento(tipo, dados) + "\n\nVeja todos os eventos na página Acessos do sistema."
+            + ("" if tipo.startswith("copia_") and tipo != "copia_voltada" else "\nSe foi você, não precisa fazer nada."))
         if not enviou:
             logger.warning("E-mail de alerta não enviado: %s", motivo)
 
@@ -170,6 +173,10 @@ TITULOS = {
     "ip_bloqueado": "IP bloqueado",
     "admin_aparelho_novo": "entrada do administrador num aparelho novo",
     "backup_baixado": "cópia do banco baixada",
+    "copia_falhou": "a cópia do banco falhou",
+    "copia_atrasada": "sem cópia do banco há mais de um dia",
+    "copia_desligada": "a cópia diária do banco está desligada",
+    "copia_voltada": "dados de uma empresa voltaram de uma cópia",
 }
 
 
@@ -181,6 +188,19 @@ def texto_evento(tipo: str, d: dict) -> str:
     if tipo == "backup_baixado":
         return (f"Alguém com a conta do administrador baixou a cópia do banco inteiro.\n"
                 f"IP: {d.get('ip', '?')}\nNavegador: {d.get('ua', '?')}")
+    if tipo == "copia_falhou":
+        return (f"A cópia do banco de {d.get('dia', '?')} não saiu ({d.get('o_que', 'dados')}).\n"
+                f"Motivo: {d.get('motivo', '?')}\n"
+                "O servidor tenta de novo a cada hora. Enquanto isso, baixe uma cópia em Acessos → Cópia do banco.")
+    if tipo == "copia_atrasada":
+        return (f"O servidor está há {d.get('horas', '?')} horas sem conseguir fazer uma cópia do banco.\n"
+                "Baixe uma cópia em Acessos → Cópia do banco e confira o servidor no Railway.")
+    if tipo == "copia_desligada":
+        return (f"A cópia diária do banco está desligada: {d.get('motivo', '?')}.\n"
+                "Complete as variáveis no Railway. Enquanto faltar alguma, nenhuma cópia é feita.")
+    if tipo == "copia_voltada":
+        return (f"A conta do administrador voltou os dados da empresa {d.get('empresa', '?')} a partir de uma cópia "
+                f"({d.get('pedidos', '?')} pedidos).\nIP: {d.get('ip', '?')}")
     if tipo == "admin_aparelho_novo":
         return (f"A conta do administrador entrou num navegador que o sistema não conhecia.\n"
                 f"IP: {d.get('ip', '?')}\nNavegador: {d.get('ua', '?')}")

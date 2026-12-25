@@ -49,10 +49,15 @@ class ErroBanco(Exception):
 # ── Banco: Firebase Realtime Database pela API REST, com o segredo do servidor ──
 
 class Banco:
-    def __init__(self, url: str, segredo: str, sessao=requests):
+    def __init__(self, url: str, segredo: str, sessao=requests, tempo_ler: int = 12, tempo_gravar: int = 20):
         self.url = (url or "").rstrip("/")
         self.segredo = segredo or ""
         self.s = sessao
+        self.tempo_ler, self.tempo_gravar = tempo_ler, tempo_gravar
+
+    def com_tempo(self, ler: int, gravar: int) -> "Banco":
+        """O mesmo banco com outra espera: a cópia lê e a restauração grava uma empresa inteira de uma vez."""
+        return Banco(self.url, self.segredo, self.s, ler, gravar)
 
     def ligado(self) -> bool:
         return bool(self.url and self.segredo)
@@ -62,7 +67,7 @@ class Banco:
 
     def ler(self, path: str, **params):
         try:
-            r = self.s.get(self._u(path), params={"auth": self.segredo, **params}, timeout=12)
+            r = self.s.get(self._u(path), params={"auth": self.segredo, **params}, timeout=self.tempo_ler)
         except requests.RequestException as e:
             raise ErroBanco(str(e))
         if not r.ok:
@@ -73,7 +78,7 @@ class Banco:
         if not dados:
             return
         try:
-            r = self.s.patch(self._u(path), params={"auth": self.segredo}, json=dados, timeout=20)
+            r = self.s.patch(self._u(path), params={"auth": self.segredo}, json=dados, timeout=self.tempo_gravar)
         except requests.RequestException as e:
             raise ErroBanco(str(e))
         if not r.ok:
