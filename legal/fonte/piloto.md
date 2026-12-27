@@ -1,7 +1,7 @@
 ---
 titulo: Termo do Piloto Cliente Fundador
 doc: piloto
-versao: 1.0
+versao: 1.1
 ---
 
 Este termo é assinado pelas duas partes (por exemplo, pelo gov.br) antes de começar o piloto. Os espaços em branco são preenchidos para cada cliente.
@@ -14,7 +14,7 @@ Este termo é assinado pelas duas partes (por exemplo, pelo gov.br) antes de com
 
 ## 2. O que é o piloto
 
-**2.1.** O Cliente usa o ROTAV3 completo, sem pagar, por **30 dias** corridos, de ___/___/______ a ___/___/______.
+**2.1.** O Cliente usa o ROTAV3 completo, sem pagar, por **15 dias** corridos, de ___/___/______ a ___/___/______.
 
 **2.2.** Não há taxa de adesão e **o Cliente não tem obrigação de contratar** depois do piloto.
 
