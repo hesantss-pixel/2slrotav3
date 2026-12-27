@@ -22,7 +22,7 @@ const seed = (uid) => { window.__FAKE = { user: { uid, email: 'x@y.com', getIdTo
     const p = await ctx.newPage(); const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto('http://127.0.0.1:8772/', { waitUntil: 'load' }); await p.waitForTimeout(800);
-    // v9 (27/12/2026): só o sistema, R$ 34,90 por veículo e 15 dias de teste
+    // v9 (27/12/2026): só o sistema, R$ 45,90 por veículo e 15 dias de teste
     const sw = await p.evaluate(() => document.documentElement.scrollWidth);
     ok(sw <= W, `site ${W}px: sem rolagem lateral (${sw})`);
     const fonte = await p.evaluate(async () => (await (await fetch('index.html')).text()) + (await (await fetch('js/main.js')).text()));
@@ -32,7 +32,7 @@ const seed = (uid) => { window.__FAKE = { user: { uid, email: 'x@y.com', getIdTo
       ok(!re.test(fonte) && !re.test(texto), `site ${W}px: sem ${nome}`);
     const precos = (await p.evaluate(() => document.querySelector('main').textContent)).replace(/\s+/g, ' ').match(/R\$ ?[\d.,]*\d[^.;]{0,40}/g) || [];
     const tabela = await p.$$eval('.preco__tabela tbody tr', (x) => x.map((r) => [parseInt(r.cells[0].textContent, 10), parseFloat(r.cells[1].textContent.replace(/[^\d,]/g, '').replace(',', '.'))]));
-    ok(tabela.length === 3 && tabela.every(([n, v]) => Math.abs(n * 34.9 - v) < 0.005), `site ${W}px: exemplos batem com 34,90 × veículos (${JSON.stringify(tabela)})`);
+    ok(tabela.length === 3 && tabela.every(([n, v]) => Math.abs(n * 45.9 - v) < 0.005), `site ${W}px: exemplos batem com 45,90 × veículos (${JSON.stringify(tabela)})`);
     ok(precos.length >= 6, `site ${W}px: ${precos.length} preços na página`);
     const wa = await p.$$eval('a[href*="wa.me"]', (x) => x.map((e) => e.href));
     ok(wa.length > 5 && wa.every((u) => u.startsWith('https://wa.me/5511918506103')), `site ${W}px: ${wa.length} links de WhatsApp no número certo`);

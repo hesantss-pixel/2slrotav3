@@ -12,7 +12,7 @@ let falhas = 0; const ok = (c, m) => { if (!c) falhas++; console.log((c ? 'OK   
     const bts = await p.$$eval('.hero__acoes .btn', (x) => x.map((e) => [e.textContent.trim().replace(/\s+/g, ' '), e.className.includes('btn--ouro'), e.dataset.abrir]));
     ok(bts.length === 2 && bts[0][1] && !bts[1][1] && bts[0][2] === 'agendar' && bts[1][2] === 'acesso', `${W}px: um botão principal e um secundário (${bts.map((b) => b[0]).join(' / ')})`);
     ok(/a partir de três veículos/.test(await p.textContent('.hero__texto')), `${W}px: diz para quem é`);
-    ok(/R\$\s34,90 por veículo por mês/.test(await p.textContent('.hero__nota')), `${W}px: preço com unidade no topo`);
+    ok(/R\$\s45,90 por veículo por mês/.test(await p.textContent('.hero__nota')), `${W}px: preço com unidade no topo`);
     ok(await p.isVisible('.dor'), `${W}px: a dor da rota na planilha está na página`);
     const sw = await p.evaluate(() => document.documentElement.scrollWidth);
     ok(sw <= W, `${W}px: sem rolagem lateral (${sw})`);
